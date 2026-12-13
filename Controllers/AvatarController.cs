@@ -229,19 +229,6 @@ public class AvatarController : ControllerBase
         return await RenderFlat(username, size, model, (img, s, isSlim) => WantsBack() ? _imageProcessingService.GetSkinBack(img, s, isSlim) : _imageProcessingService.GetSkinFront(img, s, isSlim));
     }
 
-    [HttpGet("body/back/{username}")]
-    public async Task<IActionResult> GetBodyBack(string username, [FromQuery] int size = 100, [FromQuery] string? model = null)
-    {
-        return await RenderFlat(username, size, model, (img, s, isSlim) => _imageProcessingService.GetSkinBack(img, s, isSlim));
-    }
-
-    [HttpGet("body/back/{username}/{size}")]
-    [HttpGet("body/back/{username}/{size}.png")]
-    public async Task<IActionResult> GetBodyBackRoute(string username, int size, [FromQuery] string? model = null)
-    {
-        return await RenderFlat(username, size, model, (img, s, isSlim) => _imageProcessingService.GetSkinBack(img, s, isSlim));
-    }
-
     [HttpGet("skin/{username}")]
     public async Task<IActionResult> GetSkin(string username)
     {
