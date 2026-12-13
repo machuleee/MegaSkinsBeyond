@@ -331,12 +331,12 @@ public class AvatarController : ControllerBase
 
     [HttpGet("drops/{username}")]
     public Task<IActionResult> GetDrops(string username, [FromQuery] int size = 128, [FromQuery] string? model = null) =>
-        RenderStyled(username, size, model, (img, s, slim, o) => StyledAvatars.Drops(img, s, slim, o));
+        RenderStyled(username, size, model, (img, s, slim, o) => StyledAvatars.Drops(img, s, slim, o, WantsBack()));
 
     [HttpGet("drops/{username}/{size}")]
     [HttpGet("drops/{username}/{size}.png")]
     public Task<IActionResult> GetDropsRoute(string username, int size, [FromQuery] string? model = null) =>
-        RenderStyled(username, size, model, (img, s, slim, o) => StyledAvatars.Drops(img, s, slim, o));
+        RenderStyled(username, size, model, (img, s, slim, o) => StyledAvatars.Drops(img, s, slim, o, WantsBack()));
 
     [HttpGet("pfp/{username}")]
     public async Task<IActionResult> GetPfp(string username, [FromQuery] int size = 128)

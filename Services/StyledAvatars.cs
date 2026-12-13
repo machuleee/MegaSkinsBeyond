@@ -122,7 +122,7 @@ public static class StyledAvatars
     /// Drops style: a 28x32 chunk grid built straight from skin pixels (squished face, shaded head side, squat body),
     /// then scaled to the canvas with nearest neighbour. Port of the mc-tools.net avatar maker algorithm.
     /// </summary>
-    public static Image<Rgba32> Drops(Image<Rgba32> skin, int size, bool slim, Tiny3DRenderer.Options opt)
+    public static Image<Rgba32> Drops(Image<Rgba32> skin, int size, bool slim, Tiny3DRenderer.Options opt, bool back = false)
     {
         var legacy = skin.Height <= 32;
         var g = new Rgba32[DropsW * DropsH];
@@ -178,37 +178,58 @@ public static class StyledAvatars
             }
         }
 
-        // Base layer
-        FillFace(2, 5, 16, 21, 8, 8, 16, false);
-        Fill(16, 5, 24, 21, 16, 8, 24, 16, 0.78);
-        Fill(6, 21, 17, 25, 20, 20, 28, 32);
-        Fill(3, 21, 6, 25, 44, 20, 48, 31);
-        Fill(3, 25, 6, 26, 44, 31, 48, 32);
-        if (legacy)
+        // Source rects differ between the front and the back of the skin; screen-left limbs are the
+        // player's right ones from the front and the left ones from the back.
+        var aw = slim ? 3 : 4;
+        int fw = back ? aw : 4;                       // arm face width in the skin
+        int rArmX = back ? 40 + 8 + aw : 44;          // right arm face (base layer; overlay is +16 rows)
+        int lArmX = back ? 32 + 8 + aw : 36;          // left arm face, non-legacy base
+        int lSleeveX = back ? 48 + 8 + aw : 52;       // left sleeve face, non-legacy
+        int rLegX = back ? 12 : 4, lLegX = back ? 28 : 20, lPantsX = back ? 12 : 4;
+        int torsoX = back ? 32 : 20;
+        int faceX = back ? 24 : 8, hatFaceX = back ? 56 : 40;
+        int sideX = back ? 0 : 16, hatSideX = back ? 32 : 48;
+
+        // Arm / leg drawn into chunk columns: main block plus a one-row foot strip.
+        void Limb(int c0, int c1, int r0, int rMain, int rEnd, int sx, int sw, int sy, bool flip = false, bool overlay = false, int syEnd = 0)
         {
-            Fill(17, 21, 24, 25, 44, 20, 48, 31, 1, true);
-            Fill(17, 25, 24, 26, 44, 31, 48, 32, 1, true);
+            var h = syEnd == 0 ? 12 : syEnd;
+            Fill(c0, r0, c1, rMain, sx, sy, sx + sw, sy + h - 1, 1, flip, overlay);
+            Fill(c0, rMain, c1, rEnd, sx, sy + h - 1, sx + sw, sy + h, 1, flip, overlay);
+        }
+
+        // Base layer
+        FillFace(2, 5, 16, 21, faceX, 8, 16, false);
+        Fill(16, 5, 24, 21, sideX, 8, sideX + 8, 16, 0.78);
+        Fill(6, 21, 17, 25, torsoX, 20, torsoX + 8, 32);
+        if (!back)
+        {
+            Limb(3, 6, 21, 25, 26, rArmX, fw, 20);
+            if (legacy) Limb(17, 24, 21, 25, 26, rArmX, fw, 20, flip: true);
+            else Limb(17, 24, 21, 25, 26, lArmX, fw, 52);
         }
         else
         {
-            Fill(17, 21, 24, 25, 36, 52, 40, 63);
-            Fill(17, 25, 24, 26, 36, 63, 40, 64);
+            if (legacy) Limb(3, 6, 21, 25, 26, rArmX, fw, 20, flip: true);
+            else Limb(3, 6, 21, 25, 26, lArmX, fw, 52);
+            Limb(17, 24, 21, 25, 26, rArmX, fw, 20);
         }
         for (var cy = 21; cy < 26; cy++)
             for (var cx = 21; cx < 24; cx++)
                 Set(cx, cy, Shade(Get(cx, cy), 0.88));
 
-        Fill(6, 25, 12, 27, 4, 20, 8, 31);
-        Fill(6, 27, 12, 28, 4, 31, 8, 32);
-        if (legacy)
+        // Legs: screen-left chunk 6..12, screen-right 12..17.
+        if (!back)
         {
-            Fill(12, 25, 17, 27, 4, 20, 8, 31, 1, true);
-            Fill(12, 27, 17, 28, 4, 31, 8, 32, 1, true);
+            Limb(6, 12, 25, 27, 28, rLegX, 4, 20);
+            if (legacy) Limb(12, 17, 25, 27, 28, rLegX, 4, 20, flip: true);
+            else Limb(12, 17, 25, 27, 28, lLegX, 4, 52);
         }
         else
         {
-            Fill(12, 25, 17, 27, 20, 52, 24, 63);
-            Fill(12, 27, 17, 28, 20, 63, 24, 64);
+            if (legacy) Limb(6, 12, 25, 27, 28, rLegX, 4, 20, flip: true);
+            else Limb(6, 12, 25, 27, 28, lLegX, 4, 52);
+            Limb(12, 17, 25, 27, 28, rLegX, 4, 20);
         }
         Fill(17, 26, 19, 27, 4, 20, 8, 31, 0.82);
         Fill(17, 27, 19, 28, 4, 31, 8, 32, 0.82);
@@ -223,46 +244,28 @@ public static class StyledAvatars
         // Second layers, each switchable
         if (opt.Hat && !HatFullyOpaque(skin))
         {
-            FillFace(2, 5, 16, 21, 40, 8, 16, true);
-            Fill(17, 5, 25, 21, 48, 8, 56, 16, 0.78, overlay: true);
+            FillFace(2, 5, 16, 21, hatFaceX, 8, 16, true);
+            Fill(17, 5, 25, 21, hatSideX, 8, hatSideX + 8, 16, 0.78, overlay: true);
         }
-        if (opt.Jacket) Fill(6, 21, 17, 25, 20, 36, 28, 48, overlay: true);
-        if (opt.RightSleeve)
+        if (opt.Jacket) Fill(6, 21, 17, 25, torsoX, 36, torsoX + 8, 48, overlay: true);
+
+        // Overlay of the player's right arm / left arm (second layer rows are 36..48, left sleeve 52..64).
+        void RSleeve(int c0, int c1) { if (opt.RightSleeve) Limb(c0, c1, 21, 25, 26, rArmX, fw, 36, overlay: true); }
+        void LSleeve(int c0, int c1)
         {
-            Fill(3, 21, 6, 25, 44, 36, 48, 47, overlay: true);
-            Fill(3, 25, 6, 26, 44, 47, 48, 48, overlay: true);
+            if (!opt.LeftSleeve) return;
+            if (legacy) Limb(c0, c1, 21, 25, 26, rArmX, fw, 36, flip: true, overlay: true);
+            else Limb(c0, c1, 21, 25, 26, lSleeveX, fw, 52, overlay: true);
         }
-        if (opt.LeftSleeve)
+        void RPants(int c0, int c1) { if (opt.RightPants) Limb(c0, c1, 25, 27, 28, rLegX, 4, 36, overlay: true); }
+        void LPants(int c0, int c1)
         {
-            if (legacy)
-            {
-                Fill(17, 21, 24, 25, 44, 36, 48, 47, 1, true, true);
-                Fill(17, 25, 24, 26, 44, 47, 48, 48, 1, true, true);
-            }
-            else
-            {
-                Fill(17, 21, 24, 25, 52, 52, 56, 63, overlay: true);
-                Fill(17, 25, 24, 26, 52, 63, 56, 64, overlay: true);
-            }
+            if (!opt.LeftPants) return;
+            if (legacy) Limb(c0, c1, 25, 27, 28, rLegX, 4, 36, flip: true, overlay: true);
+            else Limb(c0, c1, 25, 27, 28, lPantsX, 4, 52, overlay: true);
         }
-        if (opt.RightPants)
-        {
-            Fill(6, 25, 12, 27, 4, 36, 8, 47, overlay: true);
-            Fill(6, 27, 12, 28, 4, 47, 8, 48, overlay: true);
-        }
-        if (opt.LeftPants)
-        {
-            if (legacy)
-            {
-                Fill(12, 25, 17, 27, 4, 36, 8, 47, 1, true, true);
-                Fill(12, 27, 17, 28, 4, 47, 8, 48, 1, true, true);
-            }
-            else
-            {
-                Fill(12, 25, 17, 27, 4, 52, 8, 63, overlay: true);
-                Fill(12, 27, 17, 28, 4, 63, 8, 64, overlay: true);
-            }
-        }
+        if (!back) { RSleeve(3, 6); LSleeve(17, 24); RPants(6, 12); LPants(12, 17); }
+        else { LSleeve(3, 6); RSleeve(17, 24); LPants(6, 12); RPants(12, 17); }
 
         // Scale the grid onto a square canvas, centred, figure height = 88% of the canvas.
         var scale = size * DropsFigure / DropsH;
