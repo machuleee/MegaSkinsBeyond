@@ -406,6 +406,22 @@ public class HomeController : ControllerBase
 
                 <hr class=""divider"">
 
+                <!-- Body -->
+                <div class=""endpoint-section"">
+                    <div class=""endpoint-info"">
+                        <h2>Body</h2>
+                        <p class=""endpoint-desc"">The full body, front by default. Add <code>?view=back</code> for the back, and <code>?mirror=left</code> to flip it.</p>
+                        <div class=""code-block"">
+                            <span class=""code-line""><span class=""method"">GET</span><span class=""url"">/body/{username}?size={pixels}</span></span>
+                            <span class=""code-line""><span class=""method"">GET</span><span class=""url"">/body/{username}/{size}</span></span>
+                            <span class=""code-line""><span class=""method"">GET</span><span class=""url"">/body/{username}/{size}.png</span></span>
+                        </div>
+                    </div>
+                    <img src=""/body/MegalodonUwU?size=180"" alt=""Body Preview"" class=""preview-image"">
+                </div>
+
+                <hr class=""divider"">
+
                 <!-- Isometric Head -->
                 <div class=""endpoint-section"">
                     <div class=""endpoint-info"">
@@ -509,22 +525,6 @@ public class HomeController : ControllerBase
 
                 <hr class=""divider"">
 
-                <!-- Body -->
-                <div class=""endpoint-section"">
-                    <div class=""endpoint-info"">
-                        <h2>Body</h2>
-                        <p class=""endpoint-desc"">The full body, front by default. Add <code>?view=back</code> for the back, and <code>?mirror=left</code> to flip it.</p>
-                        <div class=""code-block"">
-                            <span class=""code-line""><span class=""method"">GET</span><span class=""url"">/body/{username}?size={pixels}</span></span>
-                            <span class=""code-line""><span class=""method"">GET</span><span class=""url"">/body/{username}/{size}</span></span>
-                            <span class=""code-line""><span class=""method"">GET</span><span class=""url"">/body/{username}/{size}.png</span></span>
-                        </div>
-                    </div>
-                    <img src=""/body/MegalodonUwU?size=180"" alt=""Body Preview"" class=""preview-image"">
-                </div>
-
-                <hr class=""divider"">
-
                 <!-- 3D Viewer -->
                 <div class=""endpoint-section"">
                     <div class=""endpoint-info"">
@@ -598,16 +598,16 @@ public class HomeController : ControllerBase
                         <select id=""pg-type"">
                             <option value=""avatar"">Avatar</option>
                             <option value=""bust"">Bust</option>
-                            <option value=""pfp"">Profile Picture</option>
-                            <option value=""3dpfp"">3D Profile Picture</option>
+                            <option value=""body"">Body</option>
                             <option value=""isohead"">Isometric Head</option>
-                            <option value=""mini"">Mini (Chibi)</option>
-                            <option value=""drops"">Drops</option>
                             <option value=""isobust"">Isometric Bust</option>
                             <option value=""isobody"">Isometric Body</option>
-                            <option value=""body"">Body</option>
-                            <option value=""skin"">Raw Skin</option>
+                            <option value=""mini"">Mini (Chibi)</option>
+                            <option value=""drops"">Drops</option>
+                            <option value=""pfp"">Profile Picture</option>
+                            <option value=""3dpfp"">3D Profile Picture</option>
                             <option value=""3d"">3D Viewer</option>
+                            <option value=""skin"">Raw Skin</option>
                         </select>
                     </div>
                     <div class=""control-group"">
