@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Net.Http.Headers;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
+using SixLabors.ImageSharp.Processing;
 
 namespace MegaSkins.Controllers;
 
@@ -127,11 +128,40 @@ public class AvatarController : ControllerBase
         return true;
     }
 
+    /// <summary><c>?view=back</c> renders the back of the player; <c>front</c> (default) the front.</summary>
+    private bool WantsBack() => string.Equals(Request.Query["view"].FirstOrDefault(), "back", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary><c>?mirror=left</c> flips the render horizontally; <c>right</c> (default) leaves it as is.</summary>
+    private bool WantsMirror() => string.Equals(Request.Query["mirror"].FirstOrDefault(), "left", StringComparison.OrdinalIgnoreCase);
+
+    private string? ValidateViewParams()
+    {
+        var view = Request.Query["view"].FirstOrDefault();
+        if (!string.IsNullOrEmpty(view) && !view.Equals("front", StringComparison.OrdinalIgnoreCase) && !view.Equals("back", StringComparison.OrdinalIgnoreCase))
+            return "Invalid view. Use front or back.";
+        var mirror = Request.Query["mirror"].FirstOrDefault();
+        if (!string.IsNullOrEmpty(mirror) && !mirror.Equals("left", StringComparison.OrdinalIgnoreCase) && !mirror.Equals("right", StringComparison.OrdinalIgnoreCase))
+            return "Invalid mirror. Use left or right.";
+        return null;
+    }
+
+    private async Task<IActionResult> RenderFlat(string username, int size, string? model,
+        Func<Image<Rgba32>, int, bool, Image<Rgba32>> render)
+    {
+        if (ValidateViewParams() is { } err) return BadRequest(err);
+        return await RenderSkin(username, size, model, (img, s, slim) =>
+        {
+            var result = render(img, s, slim);
+            if (WantsMirror()) result.Mutate(c => c.Flip(FlipMode.Horizontal));
+            return result;
+        });
+    }
+
     private async Task<IActionResult> RenderStyled(string username, int size, string? model,
         Func<Image<Rgba32>, int, bool, Tiny3DRenderer.Options, Image<Rgba32>> render)
     {
         if (!TryGetOptions(out var options, out var optError)) return BadRequest(optError);
-        return await RenderSkin(username, size, model, (img, s, slim) => render(img, s, slim, options));
+        return await RenderFlat(username, size, model, (img, s, slim) => render(img, s, slim, options));
     }
 
     private const string UsernamePattern = @"^[\p{L}0-9\-_.!$%^&*()\[\]:;]+$";
@@ -189,27 +219,27 @@ public class AvatarController : ControllerBase
     [HttpGet("body/{username}")]
     public async Task<IActionResult> GetBodyFront(string username, [FromQuery] int size = 100, [FromQuery] string? model = null)
     {
-        return await RenderSkin(username, size, model, (img, s, isSlim) => _imageProcessingService.GetSkinFront(img, s, isSlim));
+        return await RenderFlat(username, size, model, (img, s, isSlim) => WantsBack() ? _imageProcessingService.GetSkinBack(img, s, isSlim) : _imageProcessingService.GetSkinFront(img, s, isSlim));
     }
 
     [HttpGet("body/{username}/{size}")]
     [HttpGet("body/{username}/{size}.png")]
     public async Task<IActionResult> GetBodyFrontRoute(string username, int size, [FromQuery] string? model = null)
     {
-        return await RenderSkin(username, size, model, (img, s, isSlim) => _imageProcessingService.GetSkinFront(img, s, isSlim));
+        return await RenderFlat(username, size, model, (img, s, isSlim) => WantsBack() ? _imageProcessingService.GetSkinBack(img, s, isSlim) : _imageProcessingService.GetSkinFront(img, s, isSlim));
     }
 
     [HttpGet("body/back/{username}")]
     public async Task<IActionResult> GetBodyBack(string username, [FromQuery] int size = 100, [FromQuery] string? model = null)
     {
-        return await RenderSkin(username, size, model, (img, s, isSlim) => _imageProcessingService.GetSkinBack(img, s, isSlim));
+        return await RenderFlat(username, size, model, (img, s, isSlim) => _imageProcessingService.GetSkinBack(img, s, isSlim));
     }
 
     [HttpGet("body/back/{username}/{size}")]
     [HttpGet("body/back/{username}/{size}.png")]
     public async Task<IActionResult> GetBodyBackRoute(string username, int size, [FromQuery] string? model = null)
     {
-        return await RenderSkin(username, size, model, (img, s, isSlim) => _imageProcessingService.GetSkinBack(img, s, isSlim));
+        return await RenderFlat(username, size, model, (img, s, isSlim) => _imageProcessingService.GetSkinBack(img, s, isSlim));
     }
 
     [HttpGet("skin/{username}")]
@@ -305,12 +335,12 @@ public class AvatarController : ControllerBase
 
     [HttpGet("mini/{username}")]
     public Task<IActionResult> GetMini(string username, [FromQuery] int size = 128, [FromQuery] string? model = null) =>
-        RenderStyled(username, size, model, (img, s, slim, o) => StyledAvatars.Mini(img, s, slim, o));
+        RenderStyled(username, size, model, (img, s, slim, o) => StyledAvatars.Mini(img, s, slim, o, WantsBack()));
 
     [HttpGet("mini/{username}/{size}")]
     [HttpGet("mini/{username}/{size}.png")]
     public Task<IActionResult> GetMiniRoute(string username, int size, [FromQuery] string? model = null) =>
-        RenderStyled(username, size, model, (img, s, slim, o) => StyledAvatars.Mini(img, s, slim, o));
+        RenderStyled(username, size, model, (img, s, slim, o) => StyledAvatars.Mini(img, s, slim, o, WantsBack()));
 
     [HttpGet("drops/{username}")]
     public Task<IActionResult> GetDrops(string username, [FromQuery] int size = 128, [FromQuery] string? model = null) =>
