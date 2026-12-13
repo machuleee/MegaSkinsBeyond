@@ -9,7 +9,7 @@ public class ViewerController : ControllerBase
 {
     /// <remarks>
     /// Query options: <c>animation</c> (walk, run, idle, wave, fly, crouch, none),
-    /// <c>rotate</c> (false stops auto-rotation), <c>bg</c> (transparent or an RRGGBB hex colour).
+    /// <c>rotate</c> (false stops auto-rotation), <c>bg</c> (transparent or an RRGGBB hex colour), <c>priority</c> (skin source order, e.g. 213).
     /// </remarks>
     [HttpGet("3d/{username}")]
     public IActionResult Get3DViewer(string username)
@@ -99,7 +99,8 @@ public class ViewerController : ControllerBase
                 addEventListener("resize", () => viewer.setSize(innerWidth, innerHeight));
 
                 try {
-                    const res = await fetch(`/skin/${encoded}`);
+                    const priority = params.get("priority");
+                    const res = await fetch(`/skin/${encoded}` + (priority ? `?priority=${encodeURIComponent(priority)}` : ""));
                     if (!res.ok) throw new Error(`HTTP ${res.status}`);
                     // /skin reports the arm model, so slim skins don't get classic 4px arms.
                     const model = res.headers.get("X-Skin-Model") === "slim" ? "slim" : "default";

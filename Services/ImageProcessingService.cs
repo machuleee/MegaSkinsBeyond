@@ -19,16 +19,6 @@ public class ImageProcessingService : IImageProcessingService
         return head;
     }
 
-    public Image<Rgba32> GetHeadRender(Image<Rgba32> skin, int size)
-    {
-        // Extract faces
-        var front = ExtractFace(skin, 8, 8, 40, 8);
-        var top = ExtractFace(skin, 8, 0, 40, 0);
-        var right = ExtractFace(skin, 0, 8, 32, 8);
-
-        return GetAvatar(skin, size);
-    }
-
     public Image<Rgba32> GetSkinFront(Image<Rgba32> skin, int size, bool isSlim)
     {
         return BuildBody(skin, size, true, isSlim);
@@ -39,9 +29,100 @@ public class ImageProcessingService : IImageProcessingService
         return BuildBody(skin, size, false, isSlim);
     }
 
-    public Image<Rgba32> Get3DAvatar(Image<Rgba32> skin, int size, bool isSlim)
+    public Image<Rgba32> Get3DAvatar(Image<Rgba32> skin, int size, bool isSlim, Tiny3DRenderer.View view = default, Tiny3DRenderer.Options? options = null)
+        => Tiny3DRenderer.Render(skin, size, isSlim, view, options);
+
+    public Image<Rgba32> GetIsometricHead(Image<Rgba32> skin, int size, bool isSlim, Tiny3DRenderer.View view = default, Tiny3DRenderer.Options? options = null)
+        => Tiny3DRenderer.RenderIsometricHead(skin, size, isSlim, view, options);
+
+    public Image<Rgba32> GetIsometricBust(Image<Rgba32> skin, int size, bool isSlim, Tiny3DRenderer.View view = default, Tiny3DRenderer.Options? options = null)
+        => Tiny3DRenderer.RenderIsometricBust(skin, size, isSlim, view, options);
+
+    public Image<Rgba32> GetIsometricBody(Image<Rgba32> skin, int size, bool isSlim, Tiny3DRenderer.View view = default, Tiny3DRenderer.Options? options = null)
+        => Tiny3DRenderer.RenderIsometricBody(skin, size, isSlim, view, options);
+
+    public Image<Rgba32> Reframe(Image<Rgba32> src, int canvasW, int canvasH, float scale, int dx, int dy, bool smooth)
     {
-        return Tiny3DRenderer.Render(skin, size, isSlim);
+        var tw = Math.Max(1, (int)Math.Round(canvasW * scale));
+        var th = Math.Max(1, (int)Math.Round(canvasH * scale));
+
+        using var scaled = src.Clone(ctx =>
+        {
+            if (src.Width != tw || src.Height != th)
+                ctx.Resize(tw, th, smooth ? KnownResamplers.Bicubic : KnownResamplers.NearestNeighbor);
+        });
+
+        var canvas = new Image<Rgba32>(canvasW, canvasH);
+        var origin = new Point((canvasW - tw) / 2 + dx, (canvasH - th) / 2 + dy);
+        canvas.Mutate(ctx => ctx.DrawImage(scaled, origin, 1f));
+        return canvas;
+    }
+
+    /// <summary>
+    /// Stylized 20x20 portrait bust (head and shoulders) composed from several skin regions, lightly shaded toward
+    /// the bottom-right, then scaled to size x size. Port of tinybrickboy/mcskin-api internal/render/render.go Pfp (MIT).
+    /// </summary>
+    public Image<Rgba32> GetPfp(Image<Rgba32> skin, int size)
+    {
+        const int dim = 20;
+        var canvas = new Image<Rgba32>(dim, dim);
+        var legacy = skin.Height <= 32;
+
+        void Blit(int sx, int sy, int w, int h, int dx, int dy)
+        {
+            using var piece = new Image<Rgba32>(w, h);
+            for (var y = 0; y < h; y++)
+                for (var x = 0; x < w; x++)
+                    if (sx + x < skin.Width && sy + y < skin.Height)
+                        piece[x, y] = skin[sx + x, sy + y];
+            canvas.Mutate(ctx => ctx.DrawImage(piece, new Point(dx, dy), 1f));
+        }
+
+        // Base layer
+        Blit(8, 9, 7, 7, 8, 4);   // head
+        Blit(5, 9, 3, 7, 5, 4);   // head side
+        if (legacy) Blit(44, 20, 3, 7, 12, 13); else Blit(36, 52, 3, 7, 12, 13); // right arm side
+        Blit(21, 20, 6, 1, 7, 11); // chest neck line
+        Blit(20, 21, 8, 8, 6, 12); // chest
+        Blit(44, 20, 3, 7, 5, 13); // left arm side
+
+        // Overlay layer. A fully opaque hat region is a legacy artifact that would black out the face.
+        if (!HatFullyOpaque(skin))
+        {
+            Blit(40, 9, 7, 7, 8, 4);
+            Blit(33, 9, 3, 7, 5, 4);
+        }
+        if (!legacy)
+        {
+            Blit(52, 52, 3, 7, 12, 13);
+            Blit(52, 36, 3, 7, 5, 13);
+            Blit(20, 37, 8, 8, 6, 12);
+            Blit(21, 36, 6, 1, 7, 11);
+        }
+
+        // Darken opaque pixels toward the bottom-right for a touch of depth.
+        for (var y = 0; y < dim; y++)
+        {
+            for (var x = 0; x < dim; x++)
+            {
+                var p = canvas[x, y];
+                if (p.A == 0) continue;
+                var k = 1 - (x + y) * 60.0 / (2 * (dim - 1)) / 255;
+                canvas[x, y] = new Rgba32((byte)(p.R * k), (byte)(p.G * k), (byte)(p.B * k), p.A);
+            }
+        }
+
+        canvas.Mutate(ctx => ctx.Resize(new ResizeOptions { Size = new Size(size, size), Sampler = KnownResamplers.NearestNeighbor }));
+        return canvas;
+    }
+
+    private static bool HatFullyOpaque(Image<Rgba32> skin)
+    {
+        for (var y = 8; y < 16; y++)
+            for (var x = 40; x < 48; x++)
+                if (x >= skin.Width || y >= skin.Height || skin[x, y].A != 255)
+                    return false;
+        return true;
     }
 
     public Image<Rgba32> GetBust(Image<Rgba32> skin, int size, bool isSlim)
@@ -99,7 +180,7 @@ public class ImageProcessingService : IImageProcessingService
             Image<Rgba32> leftArmBack;
 
             if (is64x64)
-                leftArmBack = ExtractPart(skin, isSlim ? 42 : 44, 52, armWidth, 12, isSlim ? 58 : 60, 52);
+                leftArmBack = ExtractPart(skin, isSlim ? 43 : 44, 52, armWidth, 12, isSlim ? 59 : 60, 52);
             else
                 leftArmBack = rightArmBack.Clone(ctx => ctx.Flip(FlipMode.Horizontal));
 

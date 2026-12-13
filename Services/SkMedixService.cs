@@ -16,6 +16,8 @@ public class SkmedixService : ISkinSource
 
     public string Name => "SKMedix";
 
+    public int Id => 4;
+
     public SkmedixService(
         IHttpClientFactory httpClientFactory,
         ILogger<SkmedixService> logger)

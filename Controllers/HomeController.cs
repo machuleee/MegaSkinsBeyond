@@ -22,7 +22,7 @@ public class HomeController : ControllerBase
 <head>
     <meta charset=""UTF-8"">
     <meta name=""viewport"" content=""width=device-width, initial-scale=1.0"">
-    <title>MegaSkins - Minecraft Skin API</title>
+    <title>MegaSkins Beyond! - Minecraft Skin API</title>
     <link rel=""icon"" href=""https://minotar.net/avatar/MegalodonOwO"" type=""image/png"">
     <link rel=""preconnect"" href=""https://fonts.googleapis.com"">
     <link rel=""preconnect"" href=""https://fonts.gstatic.com"" crossorigin>
@@ -234,9 +234,13 @@ public class HomeController : ControllerBase
 
         .controls {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            grid-template-columns: repeat(5, minmax(0, 1fr));
             gap: 1.5rem;
             margin-bottom: 2rem;
+        }
+
+        @media (max-width: 900px) {
+            .controls { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
         }
 
         .control-group {
@@ -317,6 +321,26 @@ public class HomeController : ControllerBase
         .pg-2d { display: contents; }
         .pg-2d[hidden] { display: none; }
 
+        .params {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.9rem;
+        }
+        .params th, .params td {
+            text-align: left;
+            vertical-align: top;
+            padding: 0.75rem;
+            border-bottom: 1px solid var(--border);
+        }
+        .params th { color: var(--text-secondary); font-weight: 600; }
+        .params code, .endpoint-desc code {
+            font-family: 'JetBrains Mono', monospace;
+            background: var(--code-bg);
+            padding: 0.1rem 0.35rem;
+            border-radius: 4px;
+            color: #e2e8f0;
+        }
+
         a { color: var(--accent); text-decoration: none; }
         a:hover { text-decoration: underline; }
 
@@ -330,17 +354,17 @@ public class HomeController : ControllerBase
 <body>
     <div class=""container"">
         <header>
-            <h1>MegaSkins</h1>
+            <h1>MegaSkins Beyond!</h1>
             <div class=""badges"">
                 <div class=""version-badge"">v{{VERSION}}</div>
-                <a href=""https://github.com/Megalodon-sharky/MegaSkins"" target=""_blank"" rel=""noopener"" class=""github-btn"">
+                <a href=""https://github.com/sepkko/MegaSkinsBeyond"" target=""_blank"" rel=""noopener"" class=""github-btn"">
                     <svg height=""16"" width=""16"" viewBox=""0 0 16 16"" fill=""currentColor"">
                         <path d=""M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z""></path>
                     </svg>
                     GitHub
                 </a>
             </div>
-            <div class=""subtitle"">High-performance skin avatar API for Mojang &amp; Ely.by</div>
+            <div class=""subtitle"">High-performance skin avatar API for Mojang, Ely.by, TLauncher &amp; SKMedix</div>
         </header>
 
         <nav class=""tabs"">
@@ -382,34 +406,121 @@ public class HomeController : ControllerBase
 
                 <hr class=""divider"">
 
-                <!-- Body Front -->
+                <!-- Body -->
                 <div class=""endpoint-section"">
                     <div class=""endpoint-info"">
-                        <h2>Body (Front)</h2>
-                        <p class=""endpoint-desc"">The full body view from the front. Shows off the player's outfit in all its glory.</p>
+                        <h2>Body</h2>
+                        <p class=""endpoint-desc"">The full body, front by default. Add <code>?view=back</code> for the back, and <code>?mirror=left</code> to flip it.</p>
                         <div class=""code-block"">
                             <span class=""code-line""><span class=""method"">GET</span><span class=""url"">/body/{username}?size={pixels}</span></span>
                             <span class=""code-line""><span class=""method"">GET</span><span class=""url"">/body/{username}/{size}</span></span>
                             <span class=""code-line""><span class=""method"">GET</span><span class=""url"">/body/{username}/{size}.png</span></span>
                         </div>
                     </div>
-                    <img src=""/body/MegalodonUwU?size=180"" alt=""Body Front Preview"" class=""preview-image"">
+                    <img src=""/body/MegalodonUwU?size=180"" alt=""Body Preview"" class=""preview-image"">
                 </div>
 
                 <hr class=""divider"">
 
-                <!-- Body Back -->
+                <!-- Isometric Head -->
                 <div class=""endpoint-section"">
                     <div class=""endpoint-info"">
-                        <h2>Body (Back)</h2>
-                        <p class=""endpoint-desc"">The full body view from the back. Because sometimes you need to see the back design.</p>
+                        <h2>Isometric Head</h2>
+                        <p class=""endpoint-desc"">The player's head as an isometric cube on a transparent background. Rotate it with <code>yaw</code> and <code>pitch</code>. Defaults to 256px.</p>
                         <div class=""code-block"">
-                            <span class=""code-line""><span class=""method"">GET</span><span class=""url"">/body/back/{username}?size={pixels}</span></span>
-                            <span class=""code-line""><span class=""method"">GET</span><span class=""url"">/body/back/{username}/{size}</span></span>
-                            <span class=""code-line""><span class=""method"">GET</span><span class=""url"">/body/back/{username}/{size}.png</span></span>
+                            <span class=""code-line""><span class=""method"">GET</span><span class=""url"">/isohead/{username}?size={pixels}&amp;yaw=-45&amp;pitch=35</span></span>
+                            <span class=""code-line""><span class=""method"">GET</span><span class=""url"">/isohead/{username}/{size}.png</span></span>
                         </div>
                     </div>
-                    <img src=""/body/back/MegalodonUwU?size=180"" alt=""Body Back Preview"" class=""preview-image"">
+                    <img src=""/isohead/MegalodonUwU?size=180"" alt=""Isometric Head Preview"" class=""preview-image"">
+                </div>
+
+                <hr class=""divider"">
+
+                <div class=""endpoint-section"">
+                    <div class=""endpoint-info"">
+                        <h2>Isometric Bust</h2>
+                        <p class=""endpoint-desc"">Head and shoulders with true proportions on a transparent background. Hide second layers with <code>hat</code>, <code>jacket</code>, <code>sleeves</code>, and turn antialiasing off with <code>aa=off</code>. Defaults to 256px.</p>
+                        <div class=""code-block"">
+                            <span class=""code-line""><span class=""method"">GET</span><span class=""url"">/isobust/{username}?size={pixels}&amp;hat=0&amp;aa=off</span></span>
+                            <span class=""code-line""><span class=""method"">GET</span><span class=""url"">/isobust/{username}/{size}.png</span></span>
+                        </div>
+                    </div>
+                    <img src=""/isobust/MegalodonUwU?size=180"" alt=""Isometric Bust Preview"" class=""preview-image"">
+                </div>
+
+                <hr class=""divider"">
+
+                <div class=""endpoint-section"">
+                    <div class=""endpoint-info"">
+                        <h2>Isometric Body</h2>
+                        <p class=""endpoint-desc"">The full standing body as an isometric render. Also takes <code>pants</code>, <code>lsleeve</code>, <code>rsleeve</code>, <code>lpants</code>, <code>rpants</code> and <code>aa</code>. Defaults to 256px.</p>
+                        <div class=""code-block"">
+                            <span class=""code-line""><span class=""method"">GET</span><span class=""url"">/isobody/{username}?size={pixels}&amp;jacket=0&amp;pants=0</span></span>
+                            <span class=""code-line""><span class=""method"">GET</span><span class=""url"">/isobody/{username}/{size}.png</span></span>
+                        </div>
+                    </div>
+                    <img src=""/isobody/MegalodonUwU?size=180"" alt=""Isometric Body Preview"" class=""preview-image"">
+                </div>
+
+                <hr class=""divider"">
+
+                <div class=""endpoint-section"">
+                    <div class=""endpoint-info"">
+                        <h2>Mini (Chibi)</h2>
+                        <p class=""endpoint-desc"">A big-head chibi: full-size head on a half-size body, in flat pixel art. Takes the layer toggles, <code>?view=back</code> for the back and <code>?mirror=left</code> to flip it. Defaults to 128px.</p>
+                        <div class=""code-block"">
+                            <span class=""code-line""><span class=""method"">GET</span><span class=""url"">/mini/{username}?size={pixels}&amp;hat=0</span></span>
+                            <span class=""code-line""><span class=""method"">GET</span><span class=""url"">/mini/{username}/{size}.png</span></span>
+                        </div>
+                    </div>
+                    <img src=""/mini/MegalodonUwU?size=180"" alt=""Mini (Chibi) Preview"" class=""preview-image"">
+                </div>
+
+                <hr class=""divider"">
+
+                <div class=""endpoint-section"">
+                    <div class=""endpoint-info"">
+                        <h2>Drops</h2>
+                        <p class=""endpoint-desc"">An oversized head turned to show its side, with a squashed body and limbs peeking out below, in the Mojang drops style. Takes <code>?mirror=left</code> to flip it and the layer toggles. Defaults to 128px.</p>
+                        <div class=""code-block"">
+                            <span class=""code-line""><span class=""method"">GET</span><span class=""url"">/drops/{username}?size={pixels}&amp;jacket=0</span></span>
+                            <span class=""code-line""><span class=""method"">GET</span><span class=""url"">/drops/{username}/{size}.png</span></span>
+                        </div>
+                    </div>
+                    <img src=""/drops/MegalodonUwU?size=180"" alt=""Drops Preview"" class=""preview-image"">
+                </div>
+
+                <hr class=""divider"">
+
+                <!-- Profile Picture -->
+                <div class=""endpoint-section"">
+                    <div class=""endpoint-info"">
+                        <h2>Profile Picture</h2>
+                        <p class=""endpoint-desc"">A stylized pixel-art bust (head and shoulders) with light shading, on a transparent background. Defaults to 128px.</p>
+                        <div class=""code-block"">
+                            <span class=""code-line""><span class=""method"">GET</span><span class=""url"">/pfp/{username}?size={pixels}</span></span>
+                            <span class=""code-line""><span class=""method"">GET</span><span class=""url"">/pfp/{username}/{size}</span></span>
+                            <span class=""code-line""><span class=""method"">GET</span><span class=""url"">/pfp/{username}/{size}.png</span></span>
+                        </div>
+                    </div>
+                    <img src=""/pfp/MegalodonUwU?size=180"" alt=""Profile Picture Preview"" class=""preview-image"">
+                </div>
+
+                <hr class=""divider"">
+
+                <!-- 3D Profile Picture -->
+                <div class=""endpoint-section"">
+                    <div class=""endpoint-info"">
+                        <h2>3D Profile Picture</h2>
+                        <p class=""endpoint-desc"">A big-head 3D render of the player on a transparent background, from a fixed camera angle. Made for profile pictures and Discord-style avatars. Defaults to 256px.</p>
+                        <div class=""code-block"">
+                            <span class=""code-line""><span class=""method"">GET</span><span class=""url"">/3dpfp/{username}?size={pixels}</span></span>
+                            <span class=""code-line""><span class=""method"">GET</span><span class=""url"">/3dpfp/{username}/{size}</span></span>
+                            <span class=""code-line""><span class=""method"">GET</span><span class=""url"">/3dpfp/{username}/{size}.png</span></span>
+                        </div>
+                    </div>
+                    <img src=""/3dpfp/MegalodonUwU?size=180"" alt=""3D Profile Picture Preview"" class=""preview-image"">
                 </div>
 
                 <hr class=""divider"">
@@ -443,6 +554,36 @@ public class HomeController : ControllerBase
                     <img src=""/skin/MegalodonUwU"" alt=""Raw Skin Preview"" class=""preview-image"">
                 </div>
             </div>
+
+            <div class=""endpoint-card"" style=""display: block;"">
+                <div class=""endpoint-info"">
+                    <h2>URL Parameters</h2>
+                    <p class=""endpoint-desc"">Add these to the query string of any endpoint. Parameters that an endpoint doesn't use are ignored. Responses carry an <code>ETag</code> and are rate limited to 120 requests per minute per IP (HTTP 429); <code>/health</code> is a health check.</p>
+                    <table class=""params"">
+                        <thead><tr><th>Parameter</th><th>Values</th><th>Applies to</th></tr></thead>
+                        <tbody>
+                            <tr><td><code>size</code></td><td>8 to 512 pixels. Defaults: 64 avatar, 100 bust and body, 128 pfp, 256 3dpfp.</td><td>Avatar, bust, body, pfp, 3dpfp</td></tr>
+                            <tr><td><code>scale</code></td><td>Zoom the character inside the image, from <code>0.1</code> to <code>4</code> (default <code>1</code>). The image keeps its size: below 1 shrinks the character, above 1 zooms in and crops the edges. The background stays transparent.</td><td>Avatar, bust, body, pfp, 3dpfp</td></tr>
+                            <tr><td><code>x</code>, <code>y</code></td><td>Move the character by whole pixels, <code>-2048</code> to <code>2048</code> (default <code>0</code>). Positive <code>x</code> moves right, positive <code>y</code> moves down. Applied after <code>scale</code>.</td><td>Avatar, bust, body, pfp, 3dpfp</td></tr>
+                            <tr><td><code>model</code></td><td><code>slim</code> or <code>classic</code>. Forces the arm model; by default it comes from the skin source, then from the texture.</td><td>Bust, body, 3dpfp</td></tr>
+                            <tr><td><code>view</code></td><td><code>front</code> (default) or <code>back</code>. Anything else returns 400.</td><td>Body, mini</td></tr>
+                            <tr><td><code>mirror</code></td><td><code>left</code> flips the image horizontally; <code>right</code> (default) leaves it as is. Anything else returns 400.</td><td>Body, mini, drops</td></tr>
+                            <tr><td><code>yaw</code>, <code>pitch</code></td><td>Rotate the camera in degrees. <code>yaw</code> -360 to 360 turns around the player, <code>pitch</code> -90 to 90 looks down (positive) or up. Defaults: -38 / 33 for 3dpfp, -45 / 35.264 for the isometric renders.</td><td>3dpfp, isohead, isobust, isobody</td></tr>
+                            <tr><td><code>hat</code>, <code>jacket</code>, <code>sleeves</code>, <code>pants</code></td><td>Second-layer toggles. <code>0</code>, <code>false</code> or <code>off</code> hides that overlay. Single limbs: <code>lsleeve</code>, <code>rsleeve</code>, <code>lpants</code>, <code>rpants</code>.</td><td>3dpfp, isohead, isobust, isobody, mini, drops</td></tr>
+                            <tr><td><code>aa</code> / <code>antialias</code></td><td><code>off</code> (or <code>0</code>) disables antialiasing, <code>1</code> to <code>4</code> sets the supersampling level (default <code>3</code>).</td><td>3dpfp, isohead, isobust, isobody</td></tr>
+                            <tr><td><code>priority</code></td><td>Source order as digits: <code>1</code> Mojang, <code>2</code> Ely.by, <code>3</code> TLauncher, <code>4</code> SKMedix. <code>?priority=213</code> tries Ely.by, then Mojang, then TLauncher. Sources you leave out still run afterwards as fallbacks. Default is Mojang first. Repeated or unknown digits return 400.</td><td>Every endpoint, including the 3D viewer</td></tr>
+                            <tr><td><code>default</code></td><td><code>404</code> returns 404 for unknown players instead of the default skin.</td><td>Every endpoint except the 3D viewer</td></tr>
+                            <tr><td><code>animation</code></td><td><code>walk</code> (default), <code>run</code>, <code>idle</code>, <code>wave</code>, <code>fly</code>, <code>crouch</code>, <code>none</code></td><td>3D viewer</td></tr>
+                            <tr><td><code>rotate</code></td><td><code>false</code> stops auto-rotation</td><td>3D viewer</td></tr>
+                            <tr><td><code>bg</code></td><td><code>transparent</code> or an <code>RRGGBB</code> hex colour</td><td>3D viewer</td></tr>
+                        </tbody>
+                    </table>
+                    <div class=""code-block"" style=""margin-top: 1.5rem;"">
+                        <span class=""code-line""><span class=""method"">GET</span><span class=""url"">/3dpfp/{username}?size=300&amp;model=slim&amp;priority=21</span></span>
+                        <span class=""code-line""><span class=""method"">GET</span><span class=""url"">/body/{username}?size=300&amp;scale=0.6&amp;x=-20&amp;y=40</span></span>
+                    </div>
+                </div>
+            </div>
         </main>
 
         <main id=""playground"" class=""tab-content"">
@@ -453,18 +594,111 @@ public class HomeController : ControllerBase
                         <input type=""text"" id=""pg-username"" value=""MegalodonUwU"" placeholder=""Minecraft or Ely.by username"">
                     </div>
                     <div class=""control-group"">
-                        <label for=""pg-size"">Size (px)</label>
-                        <input type=""number"" id=""pg-size"" value=""180"" min=""8"" max=""512"">
-                    </div>
-                    <div class=""control-group"">
                         <label for=""pg-type"">Type</label>
                         <select id=""pg-type"">
                             <option value=""avatar"">Avatar</option>
                             <option value=""bust"">Bust</option>
-                            <option value=""body"">Body (Front)</option>
-                            <option value=""body/back"">Body (Back)</option>
+                            <option value=""body"">Body</option>
+                            <option value=""isohead"">Isometric Head</option>
+                            <option value=""isobust"">Isometric Bust</option>
+                            <option value=""isobody"">Isometric Body</option>
+                            <option value=""mini"">Mini (Chibi)</option>
+                            <option value=""drops"">Drops</option>
+                            <option value=""pfp"">Profile Picture</option>
+                            <option value=""3dpfp"">3D Profile Picture</option>
                             <option value=""3d"">3D Viewer</option>
                             <option value=""skin"">Raw Skin</option>
+                        </select>
+                    </div>
+                    <div class=""control-group"">
+                        <label for=""pg-model"">Arm model</label>
+                        <select id=""pg-model"">
+                            <option value="""">Auto</option>
+                            <option value=""classic"">Classic</option>
+                            <option value=""slim"">Slim</option>
+                        </select>
+                    </div>
+                    <div class=""control-group"">
+                        <label for=""pg-view"">View</label>
+                        <select id=""pg-view"">
+                            <option value="""">Front</option>
+                            <option value=""back"">Back</option>
+                        </select>
+                    </div>
+                    <div class=""control-group"">
+                        <label for=""pg-mirror"">Mirror</label>
+                        <select id=""pg-mirror"">
+                            <option value="""">Right (default)</option>
+                            <option value=""left"">Left</option>
+                        </select>
+                    </div>
+                    <div class=""control-group"">
+                        <label for=""pg-size"">Size (px)</label>
+                        <input type=""number"" id=""pg-size"" value=""180"" min=""8"" max=""512"">
+                    </div>
+                    <div class=""control-group"">
+                        <label for=""pg-priority"">Priority</label>
+                        <input type=""text"" id=""pg-priority"" value="""" placeholder=""e.g. 213"" maxlength=""4"" inputmode=""numeric"">
+                        <small style=""color: var(--text-secondary); font-size: 0.75rem;"">1 Mojang, 2 Ely.by, 3 TLauncher, 4 SKMedix</small>
+                    </div>
+                    <div class=""control-group"">
+                        <label for=""pg-x"">Offset X (px)</label>
+                        <input type=""number"" id=""pg-x"" value=""0"" step=""5"">
+                    </div>
+                    <div class=""control-group"">
+                        <label for=""pg-y"">Offset Y (px)</label>
+                        <input type=""number"" id=""pg-y"" value=""0"" step=""5"">
+                    </div>
+                    <div class=""control-group"">
+                        <label for=""pg-yaw"">Yaw (-360 to 360&deg;)</label>
+                        <input type=""number"" id=""pg-yaw"" value="""" placeholder=""default"" min=""-360"" max=""360"" step=""5"">
+                    </div>
+                    <div class=""control-group"">
+                        <label for=""pg-pitch"">Pitch (-90 to 90&deg;)</label>
+                        <input type=""number"" id=""pg-pitch"" value="""" placeholder=""default"" min=""-90"" max=""90"" step=""5"">
+                    </div>
+                    <div class=""control-group"">
+                        <label for=""pg-scale"">Scale (0.1 to 4)</label>
+                        <input type=""number"" id=""pg-scale"" value=""1"" min=""0.1"" max=""4"" step=""0.1"">
+                    </div>
+                </div>
+
+                <div class=""controls"">
+                    <div class=""control-group"">
+                        <label for=""pg-hat"">Hat layer</label>
+                        <select id=""pg-hat"">
+                            <option value="""">Show</option>
+                            <option value=""0"">Hide</option>
+                        </select>
+                    </div>
+                    <div class=""control-group"">
+                        <label for=""pg-jacket"">Jacket layer</label>
+                        <select id=""pg-jacket"">
+                            <option value="""">Show</option>
+                            <option value=""0"">Hide</option>
+                        </select>
+                    </div>
+                    <div class=""control-group"">
+                        <label for=""pg-sleeves"">Sleeve layers</label>
+                        <select id=""pg-sleeves"">
+                            <option value="""">Show</option>
+                            <option value=""0"">Hide</option>
+                        </select>
+                    </div>
+                    <div class=""control-group"">
+                        <label for=""pg-pants"">Pants layers</label>
+                        <select id=""pg-pants"">
+                            <option value="""">Show</option>
+                            <option value=""0"">Hide</option>
+                        </select>
+                    </div>
+                    <div class=""control-group"">
+                        <label for=""pg-aa"">Antialiasing</label>
+                        <select id=""pg-aa"">
+                            <option value="""">Default (3x)</option>
+                            <option value=""off"">Off</option>
+                            <option value=""2"">2x</option>
+                            <option value=""4"">4x</option>
                         </select>
                     </div>
                 </div>
@@ -486,7 +720,7 @@ public class HomeController : ControllerBase
         </main>
 
         <footer>
-            <p>Powered by .NET 9 & ImageSharp</p>
+            <p>MegaSkins Beyond! &middot; Powered by .NET 9 &amp; ImageSharp</p>
             <p style=""opacity: 0.6; font-size: 0.8rem;"">Not affiliated with Ely.by, Minecraft, Mojang, or Microsoft.</p>
         </footer>
     </div>
@@ -502,7 +736,7 @@ public class HomeController : ControllerBase
 
         // Wait for typing to pause; otherwise every partial name becomes a Mojang lookup.
         let updateTimer;
-        ['pg-username', 'pg-size', 'pg-type'].forEach(id => {
+        ['pg-username', 'pg-size', 'pg-type', 'pg-model', 'pg-view', 'pg-mirror', 'pg-priority', 'pg-scale', 'pg-x', 'pg-y', 'pg-yaw', 'pg-pitch', 'pg-hat', 'pg-jacket', 'pg-sleeves', 'pg-pants', 'pg-aa'].forEach(id => {
             document.getElementById(id).addEventListener('input', () => {
                 clearTimeout(updateTimer);
                 updateTimer = setTimeout(updatePlayground, 350);
@@ -532,17 +766,74 @@ public class HomeController : ControllerBase
             document.getElementById('pg-size').parentElement.style.opacity = sizeless ? '0.5' : '1';
             document.getElementById('pg-size').disabled = sizeless;
 
+            // model only affects the rendered bodies; priority affects every endpoint
+            const modelAware = ['bust', 'body', '3dpfp', 'isohead', 'isobust', 'isobody', 'mini', 'drops'].includes(type);
+            document.getElementById('pg-model').disabled = !modelAware;
+            document.getElementById('pg-model').parentElement.style.opacity = modelAware ? '1' : '0.5';
+
+            const params = new URLSearchParams();
+            if (!sizeless) params.set('size', size);
+            const model = document.getElementById('pg-model').value;
+            if (modelAware && model) params.set('model', model);
+            // scale and offsets only apply to the rendered images
+            const framed = type !== 'skin' && type !== '3d';
+            ['pg-scale', 'pg-x', 'pg-y'].forEach(id => {
+                const el = document.getElementById(id);
+                el.disabled = !framed;
+                el.parentElement.style.opacity = framed ? '1' : '0.5';
+            });
+            if (framed) {
+                const scale = document.getElementById('pg-scale').value;
+                if (scale && Number(scale) !== 1) params.set('scale', scale);
+                ['x', 'y'].forEach(k => {
+                    const v = document.getElementById('pg-' + k).value;
+                    if (v && Number(v) !== 0) params.set(k, v);
+                });
+            }
+            // camera angles only apply to the 3D renders; blank keeps the default angle
+            const angled = ['3dpfp', 'isohead', 'isobust', 'isobody'].includes(type);
+            ['yaw', 'pitch'].forEach(k => {
+                const el = document.getElementById('pg-' + k);
+                el.disabled = !angled;
+                el.parentElement.style.opacity = angled ? '1' : '0.5';
+                if (angled && el.value !== '') params.set(k, el.value);
+            });
+            // layer toggles apply to the 3D and styled renders; aa to 3D only
+            const styled = type === 'mini' || type === 'drops';
+            const enable = {
+                hat: angled || styled, jacket: angled || styled, sleeves: angled || styled, pants: angled || styled,
+                aa: angled
+            };
+            Object.keys(enable).forEach(k => {
+                const el = document.getElementById('pg-' + k);
+                el.disabled = !enable[k];
+                el.parentElement.style.opacity = enable[k] ? '1' : '0.5';
+                if (enable[k] && el.value !== '') params.set(k, el.value);
+            });
+            // view: body and mini; mirror: body, mini and drops
+            const viewable = type === 'body' || type === 'mini';
+            const mirrorable = viewable || type === 'drops';
+            [['view', viewable], ['mirror', mirrorable]].forEach(([k, on]) => {
+                const el = document.getElementById('pg-' + k);
+                el.disabled = !on;
+                el.parentElement.style.opacity = on ? '1' : '0.5';
+                if (on && el.value) params.set(k, el.value);
+            });
+            const priority = document.getElementById('pg-priority').value.trim();
+            if (priority) params.set('priority', priority);
+            const query = params.toString() ? `?${params}` : '';
+
             let url;
-            if (type === 'skin') url = `/skin/${username}`;
-            else if (type === '3d') url = `/3d/${username}`;
-            else url = `/${type}/${username}?size=${size}`;
+            if (type === 'skin') url = `/skin/${username}${query}`;
+            else if (type === '3d') url = `/3d/${username}${query}`;
+            else url = `/${type}/${username}${query}`;
 
             const preview2d = document.getElementById('pg-2d');
             const viewer3d = document.getElementById('pg-3d');
             if (type === '3d') {
                 preview2d.hidden = true;
                 viewer3d.hidden = false;
-                const frameUrl = `${url}?bg=transparent`;
+                const frameUrl = `${url}${query ? '&' : '?'}bg=transparent`;
                 if (viewer3d.getAttribute('src') !== frameUrl) viewer3d.src = frameUrl;
             } else {
                 viewer3d.hidden = true;
@@ -584,8 +875,8 @@ public class HomeController : ControllerBase
             var path = uri.AbsolutePath.Trim('/');
             
             // Check all possible API paths and extract username
-            // Order matters - check longer prefixes first (body/back before body)
-            string[] prefixes = ["avatar/", "head/", "skin/", "bust/", "body/back/", "body/", "download/", "3d/"];
+            // Order matters - check longer prefixes first 
+            string[] prefixes = ["avatar/", "head/", "skin/", "bust/", "3dpfp/", "pfp/", "isohead/", "isobust/", "isobody/", "mini/", "drops/", "body/", "download/", "3d/"];
             
             foreach (var prefix in prefixes)
             {

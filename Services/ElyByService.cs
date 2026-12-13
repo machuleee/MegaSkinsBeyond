@@ -15,6 +15,8 @@ public class ElyByService : ISkinSource
 
     public string Name => "Ely.by";
 
+    public int Id => 2;
+
     public ElyByService(IHttpClientFactory httpClientFactory, ILogger<ElyByService> logger)
     {
         _httpClientFactory = httpClientFactory;

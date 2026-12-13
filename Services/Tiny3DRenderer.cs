@@ -17,28 +17,69 @@ public static class Tiny3DRenderer
     private static readonly double[] Target = { 0, 9.5, 0 };
     private const double Radius = 14.0;
 
-    public static Image<Rgba32> Render(Image<Rgba32> skin, int size, bool slim)
+    /// <summary>Camera angles in degrees: yaw turns around the character, pitch looks down (+) or up (-).</summary>
+    public readonly record struct View(double? Yaw = null, double? Pitch = null);
+
+    private const double IsoElev = 35.264, IsoAzim = -45; // true isometric: atan(1/sqrt 2)
+
+    /// <summary>Which second-layer (overlay) parts to draw, and the supersampling level used for antialiasing.</summary>
+    public readonly record struct Options(
+        bool Hat = true, bool Jacket = true,
+        bool LeftSleeve = true, bool RightSleeve = true,
+        bool LeftPants = true, bool RightPants = true,
+        int Antialias = Supersample);
+
+    private enum Mode { BigHead, Head, IsoBust, IsoBody }
+
+    /// <summary>Big-head bust, perspective camera (default angle is fixed; <paramref name="view"/> overrides it).</summary>
+    public static Image<Rgba32> Render(Image<Rgba32> skin, int size, bool slim, View view = default, Options? opt = null) =>
+        RenderCore(skin, size, slim, view.Yaw ?? CamAzim, view.Pitch ?? CamElev, Mode.BigHead, opt ?? new Options());
+
+    /// <summary>Head only, orthographic camera. Defaults to the classic isometric angle.</summary>
+    public static Image<Rgba32> RenderIsometricHead(Image<Rgba32> skin, int size, bool slim, View view = default, Options? opt = null) =>
+        RenderCore(skin, size, slim, view.Yaw ?? IsoAzim, view.Pitch ?? IsoElev, Mode.Head, opt ?? new Options());
+
+    /// <summary>Head, shoulders and upper arms with true proportions, orthographic camera.</summary>
+    public static Image<Rgba32> RenderIsometricBust(Image<Rgba32> skin, int size, bool slim, View view = default, Options? opt = null) =>
+        RenderCore(skin, size, slim, view.Yaw ?? IsoAzim, view.Pitch ?? IsoElev, Mode.IsoBust, opt ?? new Options());
+
+    /// <summary>Full standing body with true proportions, orthographic camera.</summary>
+    public static Image<Rgba32> RenderIsometricBody(Image<Rgba32> skin, int size, bool slim, View view = default, Options? opt = null) =>
+        RenderCore(skin, size, slim, view.Yaw ?? IsoAzim, view.Pitch ?? IsoElev, Mode.IsoBody, opt ?? new Options());
+
+    private static Image<Rgba32> RenderCore(Image<Rgba32> skin, int size, bool slim, double camAzim, double camElev, Mode mode, Options opt)
     {
+        var isometric = mode != Mode.BigHead;
         var outSize = Math.Clamp(size, 64, 2048);
-        int ss = Supersample, w = outSize * ss, h = outSize * ss;
+        // Keep the supersampled buffer under 4096 px a side.
+        int ss = Math.Max(1, Math.Min(Math.Clamp(opt.Antialias, 1, 4), 4096 / outSize)), w = outSize * ss, h = outSize * ss;
 
         var tex = new Texture(skin);
         var legacy = skin.Height <= 32;
         var opaqueHat = HatFullyOpaque(skin);
-        var parts = BuildParts(slim, legacy, opaqueHat);
+        var parts = mode switch
+        {
+            Mode.Head => BuildHeadParts(opaqueHat || !opt.Hat),
+            Mode.IsoBust => BuildIsoParts(slim, legacy, opaqueHat, opt, bust: true),
+            Mode.IsoBody => BuildIsoParts(slim, legacy, opaqueHat, opt, bust: false),
+            _ => BuildParts(slim, legacy, opaqueHat, opt)
+        };
+        var (isoTargetY, isoHalf) = mode switch { Mode.IsoBust => (25.0, 10.0), Mode.IsoBody => (16.0, 17.5), _ => (0.0, 8.4) };
 
-        var elev = Deg(CamElev);
-        var azim = Deg(CamAzim);
+        var elev = Deg(camElev);
+        var azim = Deg(camAzim);
         var fov = Deg(CamFov);
-        var dist = Radius / Math.Sin(fov / 2) * 1.05;
+        var target = isometric ? new double[] { 0, isoTargetY, 0 } : Target;
+        var dist = isometric ? 60 : Radius / Math.Sin(fov / 2) * 1.05;
         var eye = new[]
         {
-            Target[0] + dist * Math.Cos(elev) * Math.Sin(azim),
-            Target[1] + dist * Math.Sin(elev),
-            Target[2] + dist * Math.Cos(elev) * Math.Cos(azim)
+            target[0] + dist * Math.Cos(elev) * Math.Sin(azim),
+            target[1] + dist * Math.Sin(elev),
+            target[2] + dist * Math.Cos(elev) * Math.Cos(azim)
         };
-        var view = LookAt(eye, Target, new double[] { 0, 1, 0 });
-        var proj = Perspective(fov, (double)w / h, 0.1, 1000);
+        var view = LookAt(eye, target, new double[] { 0, 1, 0 });
+        // Ortho half-extent covers the hat cube's bounding sphere (4.65 * sqrt 3) at any angle.
+        var proj = isometric ? Ortho(isoHalf, 1, 200) : Perspective(fov, (double)w / h, 0.1, 1000);
 
         var color = new byte[w * h * 4];
         var zbuf = new double[w * h];
@@ -123,9 +164,18 @@ public static class Tiny3DRenderer
 
     // ------------------------------------------------------------ character
 
+    private static List<Part> BuildHeadParts(bool opaqueHat)
+    {
+        var id = Translate(0, 0, 0);
+        var parts = new List<Part> { new(Box(new[] { 8.5, 8.5, 8.5 }, new double[] { 0, 0 }, new double[] { 8, 8, 8 }), id, false) };
+        if (!opaqueHat)
+            parts.Add(new Part(Box(new[] { 9.3, 9.3, 9.3 }, new double[] { 32, 0 }, new double[] { 8, 8, 8 }), id, true));
+        return parts;
+    }
+
     private sealed record Part(Geometry Geometry, double[] Matrix, bool Mask);
 
-    private static List<Part> BuildParts(bool slim, bool legacy, bool opaqueHat)
+    private static List<Part> BuildParts(bool slim, bool legacy, bool opaqueHat, Options opt)
     {
         double armW = 3.0, armX = 5.0, sleeveW = 3.5, armTexW = 4.0;
         if (slim)
@@ -151,31 +201,86 @@ public static class Tiny3DRenderer
         }
 
         var parts = new List<Part> { Mk(new[] { 8.5, 8.5, 8.5 }, new double[] { 0, 0 }, new double[] { 8, 8, 8 }, headM, false) };
-        if (!opaqueHat)
+        if (!opaqueHat && opt.Hat)
             parts.Add(Mk(new[] { 9.3, 9.3, 9.3 }, new double[] { 32, 0 }, new double[] { 8, 8, 8 }, headM, true));
 
         var torso = Translate(0, 9.5, 0);
         parts.Add(Mk(new[] { 7.0, 7.0, 3.5 }, new double[] { 16, 16 }, new double[] { 8, 12, 4 }, torso, false));
-        if (!legacy)
+        if (!legacy && opt.Jacket)
             parts.Add(Mk(new[] { 7.6, 7.6, 4.1 }, new double[] { 16, 32 }, new double[] { 8, 12, 4 }, torso, true));
 
         var armTex = new[] { armTexW, 12, 4 };
         var rArm = Translate(-armX, 9.75, 0);
         var lArm = Translate(armX, 9.75, 0);
         parts.Add(Mk(new[] { armW, 6.5, armW }, new double[] { 40, 16 }, armTex, rArm, false));
-        if (!legacy)
+        if (!legacy && opt.RightSleeve)
             parts.Add(Mk(new[] { sleeveW, 7, sleeveW }, new double[] { 40, 32 }, armTex, rArm, true));
         parts.Add(Mk(new[] { armW, 6.5, armW }, leftArmTex, armTex, lArm, false));
-        if (!legacy)
+        if (!legacy && opt.LeftSleeve)
             parts.Add(Mk(new[] { sleeveW, 7, sleeveW }, leftSleeveTex, armTex, lArm, true));
 
         var legTex = new double[] { 4, 12, 4 };
         parts.Add(Mk(new[] { 3.0, 6.0, 3.0 }, new double[] { 0, 16 }, legTex, legRM, false));
-        if (!legacy)
+        if (!legacy && opt.RightPants)
             parts.Add(Mk(new[] { 3.3, 6.4, 3.3 }, new double[] { 0, 32 }, legTex, legRM, true));
         parts.Add(Mk(new[] { 3.0, 6.0, 3.0 }, leftLegTex, legTex, legLM, false));
-        if (!legacy)
+        if (!legacy && opt.LeftPants)
             parts.Add(Mk(new[] { 3.3, 6.4, 3.3 }, leftLegOverTex, legTex, legLM, true));
+        return parts;
+    }
+
+    /// <summary>
+    /// True-proportion (8x8x8 head, 8x12x4 torso, 4x12x4 limbs) standing model. With <paramref name="bust"/> the
+    /// torso and arms stop halfway down, and the cut faces are textured from the top of their skin region.
+    /// </summary>
+    private static List<Part> BuildIsoParts(bool slim, bool legacy, bool opaqueHat, Options opt, bool bust)
+    {
+        var armW = slim ? 3.0 : 4.0;
+        var armCx = 4 + armW / 2;
+        var armTex = new[] { armW, 12, 4 };
+        var keep = bust ? 0.5 : 1.0;
+        var parts = new List<Part>();
+
+        // top = world y of the part's top edge; full = untrimmed height. Trims from the bottom.
+        void Add(double w, double full, double d, double cx, double top, double[] origin, double[] texSize, bool mask)
+        {
+            var h = full * keep;
+            parts.Add(new Part(Box(new[] { w, h, d }, origin, texSize, keep), Translate(cx, top - h / 2, 0), mask));
+        }
+
+        double[] leftArmTex = { 32, 48 }, leftSleeveTex = { 48, 48 }, leftLegTex = { 16, 48 }, leftLegOverTex = { 0, 48 };
+        if (legacy)
+        {
+            leftArmTex = new double[] { 40, 16 }; leftSleeveTex = new double[] { 40, 16 };
+            leftLegTex = new double[] { 0, 16 }; leftLegOverTex = new double[] { 0, 16 };
+        }
+
+        // Head (unaffected by the trim)
+        parts.Add(new Part(Box(new[] { 8.0, 8, 8 }, new double[] { 0, 0 }, new double[] { 8, 8, 8 }), Translate(0, 28, 0), false));
+        if (!opaqueHat && opt.Hat)
+            parts.Add(new Part(Box(new[] { 9.0, 9, 9 }, new double[] { 32, 0 }, new double[] { 8, 8, 8 }), Translate(0, 28, 0), true));
+
+        Add(8, 12, 4, 0, 24, new double[] { 16, 16 }, new double[] { 8, 12, 4 }, false);
+        if (!legacy && opt.Jacket)
+            Add(8.5, 12.5, 4.5, 0, 24.25, new double[] { 16, 32 }, new double[] { 8, 12, 4 }, true);
+
+        Add(armW, 12, 4, -armCx, 24, new double[] { 40, 16 }, armTex, false);
+        if (!legacy && opt.RightSleeve)
+            Add(armW + 0.5, 12.5, 4.5, -armCx, 24.25, new double[] { 40, 32 }, armTex, true);
+        Add(armW, 12, 4, armCx, 24, leftArmTex, armTex, false);
+        if (!legacy && opt.LeftSleeve)
+            Add(armW + 0.5, 12.5, 4.5, armCx, 24.25, leftSleeveTex, armTex, true);
+
+        if (!bust)
+        {
+            var legTex = new double[] { 4, 12, 4 };
+            Add(4, 12, 4, -2, 12, new double[] { 0, 16 }, legTex, false);
+            if (!legacy && opt.RightPants)
+                Add(4.5, 12.5, 4.5, -2, 12.25, new double[] { 0, 32 }, legTex, true);
+            Add(4, 12, 4, 2, 12, leftLegTex, legTex, false);
+            if (!legacy && opt.LeftPants)
+                Add(4.5, 12.5, 4.5, 2, 12.25, leftLegOverTex, legTex, true);
+        }
         return parts;
     }
 
@@ -188,7 +293,7 @@ public static class Tiny3DRenderer
     }
 
     /// <summary>Box mesh whose face UVs come from a Minecraft-style skin atlas region.</summary>
-    private static Geometry Box(double[] size, double[] texOrigin, double[] texSize)
+    private static Geometry Box(double[] size, double[] texOrigin, double[] texSize, double keep = 1)
     {
         double w = size[0], h = size[1], d = size[2];
         double a = w / 2, b = h / 2, c = d / 2;
@@ -208,8 +313,11 @@ public static class Tiny3DRenderer
 
         var g = new Geometry();
         var k = 0;
-        foreach (var (n, v, r) in faces)
+        foreach (var (n, v, r0) in faces)
         {
+            // Trimmed boxes show only the top part of their side faces.
+            var r = r0;
+            if (keep < 1 && n[1] == 0) r = new[] { r[0], r[1], r[2], r[3] * keep };
             double uL = r[0] / Atlas, uR = (r[0] + r[2]) / Atlas;
             double vT = r[1] / Atlas, vB = (r[1] + r[3]) / Atlas;
             var fuv = new[] { new[] { uL, vT }, new[] { uR, vT }, new[] { uR, vB }, new[] { uL, vB } };
@@ -348,6 +456,12 @@ public static class Tiny3DRenderer
         var f = 1 / Math.Tan(fovy / 2);
         var nf = 1 / (near - far);
         return new[] { f / aspect, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) * nf, -1, 0, 0, 2 * far * near * nf, 0 };
+    }
+
+    private static double[] Ortho(double half, double near, double far)
+    {
+        var nf = 1 / (near - far);
+        return new[] { 1 / half, 0, 0, 0, 0, 1 / half, 0, 0, 0, 0, 2 * nf, 0, 0, 0, (far + near) * nf, 1.0 };
     }
 
     private static double[] Sub(double[] a, double[] b) => new[] { a[0] - b[0], a[1] - b[1], a[2] - b[2] };

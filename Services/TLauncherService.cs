@@ -17,6 +17,8 @@ public sealed class TLauncherService : ISkinSource
 
     public string Name => "TLauncher";
 
+    public int Id => 3;
+
     public TLauncherService(IHttpClientFactory httpClientFactory, ILogger<TLauncherService> logger)
     {
         _httpClientFactory = httpClientFactory;

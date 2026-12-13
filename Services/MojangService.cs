@@ -33,6 +33,8 @@ public class MojangService : ISkinSource
 
     public string Name => "Mojang";
 
+    public int Id => 1;
+
     public MojangService(IHttpClientFactory httpClientFactory, IMemoryCache cache, ILogger<MojangService> logger)
     {
         _httpClientFactory = httpClientFactory;
