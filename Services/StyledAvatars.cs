@@ -231,8 +231,8 @@ public static class StyledAvatars
             else Limb(6, 12, 25, 27, 28, lLegX, 4, 52);
             Limb(12, 17, 25, 27, 28, rLegX, 4, 20);
         }
-        Fill(17, 26, 19, 27, 4, 20, 8, 31, 0.82);
-        Fill(17, 27, 19, 28, 4, 31, 8, 32, 0.82);
+        Fill(17, 26, 19, 27, rLegX, 20, rLegX + 4, 31, 0.82);
+        Fill(17, 27, 19, 28, rLegX, 31, rLegX + 4, 32, 0.82);
 
         Edge(2, 5, 16, 21);
         Edge(16, 5, 24, 21);
@@ -266,6 +266,12 @@ public static class StyledAvatars
         }
         if (!back) { RSleeve(3, 6); LSleeve(17, 24); RPants(6, 12); LPants(12, 17); }
         else { LSleeve(3, 6); RSleeve(17, 24); LPants(6, 12); RPants(12, 17); }
+        // The leg strip peeking out behind the body is the right leg, so it carries the right pants layer too.
+        if (opt.RightPants)
+        {
+            Fill(17, 26, 19, 27, rLegX, 36, rLegX + 4, 47, 0.82, overlay: true);
+            Fill(17, 27, 19, 28, rLegX, 47, rLegX + 4, 48, 0.82, overlay: true);
+        }
 
         // Scale the grid onto a square canvas, centred, figure height = 88% of the canvas.
         var scale = size * DropsFigure / DropsH;

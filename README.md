@@ -113,7 +113,7 @@ Returns the full body, front by default. Add `?view=back` for the back view and 
 GET /mini/{username}?size={pixels}
 GET /drops/{username}?size={pixels}
 ```
-Flat pixel-art styles (default 128px). Both take the layer toggles (`hat`, `jacket`, `sleeves`, `pants`, `lsleeve`, `rsleeve`, `lpants`, `rpants`) and `?mirror=left|right` (`left` flips horizontally, `right` is the default). `/mini` also takes `?view=front|back` (default front). Other values return 400.
+Flat pixel-art styles (default 128px). Both take the layer toggles (`hat`, `jacket`, `sleeves`, `pants`, `lsleeve`, `rsleeve`, `lpants`, `rpants`) and `?mirror=left|right` (`left` flips horizontally, `right` is the default). They also take `?view=front|back` (default front). Other values return 400.
 
 ### 3D Viewer
 ```
