@@ -463,8 +463,8 @@ public class HomeController : ControllerBase
                             <option value=""bust"">Bust</option>
                             <option value=""body"">Body (Front)</option>
                             <option value=""body/back"">Body (Back)</option>
-                            <option value=""skin"">Raw Skin</option>
                             <option value=""3d"">3D Viewer</option>
+                            <option value=""skin"">Raw Skin</option>
                         </select>
                     </div>
                 </div>
