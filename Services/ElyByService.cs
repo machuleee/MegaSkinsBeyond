@@ -27,7 +27,8 @@ public class ElyByService : ISkinSource
     {
         var client = _httpClientFactory.CreateClient(HttpClients.ElyBy);
 
-        var response = await client.GetAsync($"{BaseUrl}{Uri.EscapeDataString(username)}", cancellationToken);
+        using var response = await client.GetAsync($"{BaseUrl}{Uri.EscapeDataString(username)}", cancellationToken);
+        TextureDownloader.ThrowIfUnavailable(response, Name);
         if (!response.IsSuccessStatusCode)
         {
             _logger.LogDebug("Ely.by returned {Status} for {Username}", (int)response.StatusCode, username);
@@ -49,16 +50,14 @@ public class ElyByService : ISkinSource
 
         var isSlim = data!.Skin!.Metadata?.Model == "slim";
 
-        var textures = _httpClientFactory.CreateClient(HttpClients.Textures);
-        var skinResponse = await textures.GetAsync(skinUrl, cancellationToken);
-        if (!skinResponse.IsSuccessStatusCode)
-        {
-            _logger.LogWarning("Ely.by texture download failed ({Status}) for {Username}: {Url}",
-                (int)skinResponse.StatusCode, username, skinUrl);
+        if (!Uri.TryCreate(skinUrl, UriKind.Absolute, out var skinUri))
             return null;
-        }
 
-        var skinBytes = await skinResponse.Content.ReadAsByteArrayAsync(cancellationToken);
+        var skinBytes = await TextureDownloader.DownloadAsync(
+            _httpClientFactory.CreateClient(HttpClients.Textures), skinUri, Name, _logger, cancellationToken);
+        if (skinBytes == null)
+            return null;
+
         return new SkinContext(skinBytes, isSlim);
     }
 }

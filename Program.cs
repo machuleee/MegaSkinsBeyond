@@ -2,12 +2,15 @@ using MegaSkins.Services;
 using System.Reflection;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.Extensions.Http.Resilience;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers();
 builder.Services.AddMemoryCache();
 builder.Services.AddSingleton<RenderCache>();
+builder.Services.AddSingleton<RenderScheduler>();
+builder.Services.AddHostedService<WarmUpService>();
 
 // Per-client request limit. Set RateLimit:PermitsPerMinute to 0 to turn it off.
 var permitsPerMinute = builder.Configuration.GetValue("RateLimit:PermitsPerMinute", 120);
@@ -46,38 +49,36 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 
 const string UserAgent = "MegaSkins/1.0 (+https://github.com/sepkko/MegaSkinsBeyond)";
 
-builder.Services.AddHttpClient(HttpClients.ElyBy, client =>
+// Each upstream gets its own client (own timeout, headers, retry state and circuit breaker).
+// A failing source is retried once, and after repeated failures its breaker opens so requests skip it
+// quickly instead of each waiting out a timeout. 429s are never retried: hammering a rate limiter makes it worse.
+void AddUpstream(string name, TimeSpan timeout, string userAgent)
 {
-    client.Timeout = TimeSpan.FromSeconds(10);
-    client.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent);
-});
+    builder.Services.AddHttpClient(name, client =>
+    {
+        client.Timeout = timeout + TimeSpan.FromSeconds(2);
+        client.DefaultRequestHeaders.UserAgent.ParseAdd(userAgent);
+    })
+    .AddStandardResilienceHandler(options =>
+    {
+        options.TotalRequestTimeout.Timeout = timeout;
+        options.AttemptTimeout.Timeout = TimeSpan.FromSeconds(Math.Max(2, timeout.TotalSeconds / 2));
+        options.Retry.MaxRetryAttempts = 1;
+        options.Retry.Delay = TimeSpan.FromMilliseconds(200);
+        options.Retry.ShouldHandle = args => ValueTask.FromResult(
+            HttpClientResiliencePredicates.IsTransient(args.Outcome)
+            && args.Outcome.Result?.StatusCode != System.Net.HttpStatusCode.TooManyRequests);
+        options.CircuitBreaker.SamplingDuration = options.AttemptTimeout.Timeout * 2 + TimeSpan.FromSeconds(10);
+        options.CircuitBreaker.MinimumThroughput = 10;
+        options.CircuitBreaker.BreakDuration = TimeSpan.FromSeconds(30);
+    });
+}
 
-builder.Services.AddHttpClient(HttpClients.TLauncher, client =>
-{
-    client.Timeout = TimeSpan.FromSeconds(10);
-    client.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent);
-});
-
-builder.Services.AddHttpClient(HttpClients.Skmedix, client =>
-{
-    client.Timeout = TimeSpan.FromSeconds(15);
-
-    client.DefaultRequestHeaders.UserAgent.Clear();
-    client.DefaultRequestHeaders.UserAgent.ParseAdd("sklauncher/3.2");
-});
-
-builder.Services.AddHttpClient(HttpClients.Mojang, client =>
-{
-    client.Timeout = TimeSpan.FromSeconds(10);
-    client.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent);
-});
-
-
-builder.Services.AddHttpClient(HttpClients.Textures, client =>
-{
-    client.Timeout = TimeSpan.FromSeconds(15);
-    client.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent);
-});
+AddUpstream(HttpClients.ElyBy, TimeSpan.FromSeconds(10), UserAgent);
+AddUpstream(HttpClients.TLauncher, TimeSpan.FromSeconds(10), UserAgent);
+AddUpstream(HttpClients.Skmedix, TimeSpan.FromSeconds(15), "sklauncher/3.2");
+AddUpstream(HttpClients.Mojang, TimeSpan.FromSeconds(10), UserAgent);
+AddUpstream(HttpClients.Textures, TimeSpan.FromSeconds(15), UserAgent);
 
 // Registration order is the default priority: the first source that answers wins.
 // Mojang is primary, so premium players get their real skin; the others cover names only they know.
@@ -117,3 +118,6 @@ app.MapControllers();
 app.MapGet("/health", () => Results.Json(new { status = "ok" }));
 
 app.Run();
+
+// Lets the test project boot the app with WebApplicationFactory<Program>.
+public partial class Program;

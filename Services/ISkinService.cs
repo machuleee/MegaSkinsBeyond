@@ -21,6 +21,9 @@ public interface ISkinService
     Task<byte[]?> GetSkinAsync(string username, string? priority = null, CancellationToken cancellationToken = default);
     Task<SkinContext?> GetSkinContextAsync(string username, string? priority = null, CancellationToken cancellationToken = default);
 
+    /// <summary>Like <see cref="GetSkinContextAsync"/>, but says whether a missing skin means "no such player" or "the sources are having trouble".</summary>
+    Task<SkinLookup> LookupAsync(string username, string? priority = null, CancellationToken cancellationToken = default);
+
     /// <summary>True when <paramref name="priority"/> is empty or lists distinct, known source numbers.</summary>
     bool TryParsePriority(string? priority);
 

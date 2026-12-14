@@ -52,16 +52,13 @@ public class MojangService : ISkinSource
         if (texture is null)
             return null;
 
-        var textures = _httpClientFactory.CreateClient(HttpClients.Textures);
-        var skinResponse = await textures.GetAsync(texture.Url, cancellationToken);
-        if (!skinResponse.IsSuccessStatusCode)
-        {
-            _logger.LogWarning("Mojang texture download failed ({Status}) for {Username}: {Url}",
-                (int)skinResponse.StatusCode, username, texture.Url);
+        if (!Uri.TryCreate(texture.Url, UriKind.Absolute, out var textureUri))
             return null;
-        }
 
-        var skinBytes = await skinResponse.Content.ReadAsByteArrayAsync(cancellationToken);
+        var skinBytes = await TextureDownloader.DownloadAsync(
+            _httpClientFactory.CreateClient(HttpClients.Textures), textureUri, Name, _logger, cancellationToken);
+        if (skinBytes == null)
+            return null;
         var isSlim = texture.Metadata?.Model == "slim";
 
         return new SkinContext(skinBytes, isSlim);
@@ -86,10 +83,10 @@ public class MojangService : ISkinSource
 
         if (response.StatusCode == HttpStatusCode.TooManyRequests)
         {
-            _logger.LogWarning("Mojang rate limited the username lookup for {Username}", username);
-            return null;
+            throw new SkinSourceUnavailableException("Mojang rate limited the username lookup");
         }
 
+        TextureDownloader.ThrowIfUnavailable(response, Name);
         if (!response.IsSuccessStatusCode)
         {
             _logger.LogWarning("Mojang username lookup returned {Status} for {Username}",
@@ -124,10 +121,10 @@ public class MojangService : ISkinSource
 
         if (response.StatusCode == HttpStatusCode.TooManyRequests)
         {
-            _logger.LogWarning("Mojang rate limited the profile lookup for {Uuid}", uuid);
-            return null;
+            throw new SkinSourceUnavailableException("Mojang rate limited the profile lookup");
         }
 
+        TextureDownloader.ThrowIfUnavailable(response, Name);
         if (!response.IsSuccessStatusCode)
         {
             _logger.LogWarning("Mojang profile lookup returned {Status} for {Uuid}", (int)response.StatusCode, uuid);

@@ -36,6 +36,8 @@ public sealed class TLauncherService : ISkinSource
         if (response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.NoContent)
             return null;
 
+        TextureDownloader.ThrowIfUnavailable(response, Name);
+
         if (!response.IsSuccessStatusCode)
         {
             _logger.LogDebug("TLauncher returned {Status} for {Username}",
@@ -64,17 +66,9 @@ public sealed class TLauncherService : ISkinSource
             (skinUri.Scheme != Uri.UriSchemeHttps && skinUri.Scheme != Uri.UriSchemeHttp))
             return null;
 
-        var textureClient = _httpClientFactory.CreateClient(HttpClients.Textures);
-        using var textureResponse = await textureClient.GetAsync(skinUri, cancellationToken);
-        if (!textureResponse.IsSuccessStatusCode)
-        {
-            _logger.LogWarning("TLauncher texture download failed ({Status}) for {Username}: {Url}",
-                (int)textureResponse.StatusCode, username, skinUri);
-            return null;
-        }
-
-        var bytes = await textureResponse.Content.ReadAsByteArrayAsync(cancellationToken);
-        if (bytes.Length == 0)
+        var bytes = await TextureDownloader.DownloadAsync(
+            _httpClientFactory.CreateClient(HttpClients.Textures), skinUri, Name, _logger, cancellationToken);
+        if (bytes == null)
             return null;
 
         return new SkinContext(bytes, skin?.Metadata?.Model == "slim");

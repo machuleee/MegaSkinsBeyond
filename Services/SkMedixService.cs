@@ -50,6 +50,7 @@ public class SkmedixService : ISkinSource
                     $"{ProfileUrl}{uuid}.json",
                     cancellationToken);
 
+                TextureDownloader.ThrowIfUnavailable(profileResponse, Name);
                 if (!profileResponse.IsSuccessStatusCode)
                     return null;
 
@@ -98,32 +99,20 @@ public class SkmedixService : ISkinSource
             var textureClient = _httpClientFactory.CreateClient(
                 HttpClients.Textures);
 
-            var skinResponse = await textureClient.GetAsync(
-                skinUri,
-                cancellationToken);
+            var skinBytes = await TextureDownloader.DownloadAsync(
+                textureClient, skinUri, Name, _logger, cancellationToken);
 
-            if (!skinResponse.IsSuccessStatusCode)
+            if (skinBytes == null)
                 return null;
-
-            var skinBytes = await skinResponse.Content
-            .ReadAsByteArrayAsync(cancellationToken);
 
             var isSlim = skin.Metadata?.Model == "slim";
 
             return new SkinContext(skinBytes, isSlim);
         }
-        catch (OperationCanceledException)
-        when (cancellationToken.IsCancellationRequested)
+        catch (Exception ex) when (ex is FormatException or JsonException)
         {
-            throw;
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(
-                ex,
-                "SKMedix lookup failed for {Username}",
-                username);
-
+            // The profile came back malformed: this source has nothing for the player.
+            _logger.LogWarning(ex, "SKMedix returned an unreadable profile for {Username}", username);
             return null;
         }
     }

@@ -9,11 +9,12 @@ namespace MegaSkins.Controllers;
 
 [ApiController]
 [Route("")]
-public class AvatarController : ControllerBase
+public partial class AvatarController : ControllerBase
 {
     private readonly ISkinService _skinService;
     private readonly IImageProcessingService _imageProcessingService;
     private readonly RenderCache _renderCache;
+    private readonly RenderScheduler _renderScheduler;
 
     /// <summary><c>?default=404</c> returns 404 for unknown players instead of the default skin.</summary>
     private bool NotFoundIfUnknown => Request.Query["default"].FirstOrDefault() == "404";
@@ -166,35 +167,44 @@ public class AvatarController : ControllerBase
 
     private const string UsernamePattern = @"^[\p{L}0-9\-_.!$%^&*()\[\]:;]+$";
 
-    public AvatarController(ISkinService skinService, IImageProcessingService imageProcessingService, RenderCache renderCache)
+    public AvatarController(ISkinService skinService, IImageProcessingService imageProcessingService, RenderCache renderCache, RenderScheduler renderScheduler)
     {
+        _renderScheduler = renderScheduler;
         _renderCache = renderCache;
         _skinService = skinService;
         _imageProcessingService = imageProcessingService;
     }
 
-    [HttpGet("avatar/{username}")]
-    public async Task<IActionResult> GetAvatar(string username, [FromQuery] int size = 64)
-    {
-        return await GetAvatarInternal(username, size);
-    }
+    // One action per style. Each answers /style/{name}, /style/{name}/{size} and /style/{name}/{size}.png.
+    // Size comes from the path or from ?size=, and falls back to the style's default.
 
+    [HttpGet("avatar/{username}")]
     [HttpGet("avatar/{username}/{size}")]
     [HttpGet("avatar/{username}/{size}.png")]
     [HttpGet("{username}/{size}")]
     [HttpGet("{username}/{size}.png")]
-    public async Task<IActionResult> GetAvatarRoute(string username, int size)
+    public Task<IActionResult> GetAvatar(string username, [FromRoute] int? size = null) => GetAvatarInternal(username, SizeOrDefault(size, 64));
+
+    /// <summary>
+    /// The size from the path (/avatar/name/128) or, failing that, from ?size=, or the style's default.
+    /// An unreadable ?size= becomes 0 so the usual range check answers 400.
+    /// </summary>
+    private int SizeOrDefault(int? fromPath, int fallback)
     {
-        return await GetAvatarInternal(username, size);
+        if (fromPath.HasValue)
+            return fromPath.Value;
+
+        var raw = Request.Query["size"].FirstOrDefault();
+        if (string.IsNullOrEmpty(raw))
+            return fallback;
+
+        return int.TryParse(raw, System.Globalization.NumberStyles.AllowLeadingSign, System.Globalization.CultureInfo.InvariantCulture, out var q) ? q : 0;
     }
 
     private async Task<IActionResult> GetAvatarInternal(string username, int size)
     {
-        if (!IsValidUsername(username))
-            return BadRequest("Invalid username.");
-
-        if (!_skinService.TryParsePriority(Priority))
-            return BadRequest("Invalid priority. Use distinct digits: 1 Mojang, 2 Ely.by, 3 TLauncher, 4 SKMedix (e.g. ?priority=213).");
+        if (ValidateRequest(username) is { } invalid)
+            return invalid;
 
         if (size < 8 || size > 512)
             return BadRequest("Size must be between 8 and 512.");
@@ -205,175 +215,109 @@ public class AvatarController : ControllerBase
         if (TryCached(username) is { } hit)
             return hit;
 
-        var skinBytes = await ResolveSkinBytesAsync(username);
-        if (skinBytes == null)
-            return NotFound(NotFoundIfUnknown ? "Player not found." : "Could not retrieve a default skin.");
+        var (_, skinBytes, error) = await ResolveAsync(username);
+        if (error != null)
+            return error;
 
-        using var skinImage = Image.Load<Rgba32>(skinBytes);
-        using var avatar = _imageProcessingService.GetAvatar(skinImage, size);
-
-        using var framed = Frame(avatar, avatar.Width, avatar.Height, scale, dx, dy, smooth: false);
-        return await PngResult(framed, username);
+        return await RenderAsync(username, () =>
+        {
+            using var skinImage = Image.Load<Rgba32>(skinBytes!);
+            using var avatar = _imageProcessingService.GetAvatar(skinImage, size);
+            using var framed = Frame(avatar, avatar.Width, avatar.Height, scale, dx, dy, smooth: false);
+            return EncodePng(framed);
+        });
     }
 
     [HttpGet("body/{username}")]
-    public async Task<IActionResult> GetBodyFront(string username, [FromQuery] int size = 100, [FromQuery] string? model = null)
-    {
-        return await RenderFlat(username, size, model, (img, s, isSlim) => WantsBack() ? _imageProcessingService.GetSkinBack(img, s, isSlim) : _imageProcessingService.GetSkinFront(img, s, isSlim));
-    }
-
     [HttpGet("body/{username}/{size}")]
     [HttpGet("body/{username}/{size}.png")]
-    public async Task<IActionResult> GetBodyFrontRoute(string username, int size, [FromQuery] string? model = null)
-    {
-        return await RenderFlat(username, size, model, (img, s, isSlim) => WantsBack() ? _imageProcessingService.GetSkinBack(img, s, isSlim) : _imageProcessingService.GetSkinFront(img, s, isSlim));
-    }
+    public Task<IActionResult> GetBody(string username, string? model = null, [FromRoute] int? size = null) =>
+        RenderFlat(username, SizeOrDefault(size, 100), model, (img, s, isSlim) => WantsBack() ? _imageProcessingService.GetSkinBack(img, s, isSlim) : _imageProcessingService.GetSkinFront(img, s, isSlim));
 
     [HttpGet("skin/{username}")]
     public async Task<IActionResult> GetSkin(string username)
     {
-        if (!IsValidUsername(username))
-            return BadRequest("Invalid username.");
+        if (ValidateRequest(username) is { } invalid)
+            return invalid;
 
-        if (!_skinService.TryParsePriority(Priority))
-            return BadRequest("Invalid priority. Use distinct digits: 1 Mojang, 2 Ely.by, 3 TLauncher, 4 SKMedix (e.g. ?priority=213).");
-
-        var context = await _skinService.GetSkinContextAsync(username, Priority, HttpContext.RequestAborted);
-        if (context == null && NotFoundIfUnknown)
-            return NotFound("Player not found.");
-
-        var skinBytes = context?.SkinBytes ?? await _skinService.GetDefaultSkinAsync(HttpContext.RequestAborted);
-        if (skinBytes == null)
-            return NotFound("Could not retrieve a default skin.");
+        var (context, skinBytes, error) = await ResolveAsync(username);
+        if (error != null)
+            return error;
 
         // Lets clients such as the 3D viewer pick the right arm width instead of guessing from pixels.
-        Response.Headers.CacheControl = "public, max-age=300";
+        Response.Headers.CacheControl = CacheControlValue;
         Response.Headers["X-Skin-Model"] = context?.IsSlim == true ? "slim" : "classic";
-        return File(skinBytes, "image/png");
+        return File(skinBytes!, "image/png");
     }
 
     [HttpGet("download/{username}")]
     public async Task<IActionResult> DownloadSkin(string username)
     {
-        if (!IsValidUsername(username))
-            return BadRequest("Invalid username.");
+        if (ValidateRequest(username) is { } invalid)
+            return invalid;
 
-        if (!_skinService.TryParsePriority(Priority))
-            return BadRequest("Invalid priority. Use distinct digits: 1 Mojang, 2 Ely.by, 3 TLauncher, 4 SKMedix (e.g. ?priority=213).");
+        var (_, skinBytes, error) = await ResolveAsync(username);
+        if (error != null)
+            return error;
 
-        var skinBytes = await ResolveSkinBytesAsync(username);
-        if (skinBytes == null)
-            return NotFound("Could not retrieve a default skin.");
-
-        return File(skinBytes, "image/png", $"{username}.png");
+        return File(skinBytes!, "image/png", $"{username}.png");
     }
 
     [HttpGet("3dpfp/{username}")]
-    public async Task<IActionResult> Get3DAvatar(string username, [FromQuery] int size = 256, [FromQuery] string? model = null)
-    {
-        return await RenderSkin(username, size, model, (img, s, isSlim, view, o) => _imageProcessingService.Get3DAvatar(img, s, isSlim, view, o), smooth: true, angled: true);
-    }
-
     [HttpGet("3dpfp/{username}/{size}")]
     [HttpGet("3dpfp/{username}/{size}.png")]
-    public async Task<IActionResult> Get3DAvatarRoute(string username, int size, [FromQuery] string? model = null)
-    {
-        return await RenderSkin(username, size, model, (img, s, isSlim, view, o) => _imageProcessingService.Get3DAvatar(img, s, isSlim, view, o), smooth: true, angled: true);
-    }
+    public Task<IActionResult> Get3DAvatar(string username, string? model = null, [FromRoute] int? size = null) =>
+        RenderSkin(username, SizeOrDefault(size, 256), model, (img, s, isSlim, view, o) => _imageProcessingService.Get3DAvatar(img, s, isSlim, view, o), smooth: true, angled: true);
 
     [HttpGet("isohead/{username}")]
-    public async Task<IActionResult> GetIsometricHead(string username, [FromQuery] int size = 256, [FromQuery] string? model = null)
-    {
-        return await RenderSkin(username, size, model, (img, s, isSlim, view, o) => _imageProcessingService.GetIsometricHead(img, s, isSlim, view, o), smooth: true, angled: true);
-    }
-
     [HttpGet("isohead/{username}/{size}")]
     [HttpGet("isohead/{username}/{size}.png")]
-    public async Task<IActionResult> GetIsometricHeadRoute(string username, int size, [FromQuery] string? model = null)
-    {
-        return await RenderSkin(username, size, model, (img, s, isSlim, view, o) => _imageProcessingService.GetIsometricHead(img, s, isSlim, view, o), smooth: true, angled: true);
-    }
+    public Task<IActionResult> GetIsometricHead(string username, string? model = null, [FromRoute] int? size = null) =>
+        RenderSkin(username, SizeOrDefault(size, 256), model, (img, s, isSlim, view, o) => _imageProcessingService.GetIsometricHead(img, s, isSlim, view, o), smooth: true, angled: true);
 
     [HttpGet("isobust/{username}")]
-    public async Task<IActionResult> GetIsometricBust(string username, [FromQuery] int size = 256, [FromQuery] string? model = null)
-    {
-        return await RenderSkin(username, size, model, (img, s, isSlim, view, o) => _imageProcessingService.GetIsometricBust(img, s, isSlim, view, o), smooth: true, angled: true);
-    }
-
     [HttpGet("isobust/{username}/{size}")]
     [HttpGet("isobust/{username}/{size}.png")]
-    public async Task<IActionResult> GetIsometricBustRoute(string username, int size, [FromQuery] string? model = null)
-    {
-        return await RenderSkin(username, size, model, (img, s, isSlim, view, o) => _imageProcessingService.GetIsometricBust(img, s, isSlim, view, o), smooth: true, angled: true);
-    }
+    public Task<IActionResult> GetIsometricBust(string username, string? model = null, [FromRoute] int? size = null) =>
+        RenderSkin(username, SizeOrDefault(size, 256), model, (img, s, isSlim, view, o) => _imageProcessingService.GetIsometricBust(img, s, isSlim, view, o), smooth: true, angled: true);
 
     [HttpGet("isobody/{username}")]
-    public async Task<IActionResult> GetIsometricBody(string username, [FromQuery] int size = 256, [FromQuery] string? model = null)
-    {
-        return await RenderSkin(username, size, model, (img, s, isSlim, view, o) => _imageProcessingService.GetIsometricBody(img, s, isSlim, view, o), smooth: true, angled: true);
-    }
-
     [HttpGet("isobody/{username}/{size}")]
     [HttpGet("isobody/{username}/{size}.png")]
-    public async Task<IActionResult> GetIsometricBodyRoute(string username, int size, [FromQuery] string? model = null)
-    {
-        return await RenderSkin(username, size, model, (img, s, isSlim, view, o) => _imageProcessingService.GetIsometricBody(img, s, isSlim, view, o), smooth: true, angled: true);
-    }
+    public Task<IActionResult> GetIsometricBody(string username, string? model = null, [FromRoute] int? size = null) =>
+        RenderSkin(username, SizeOrDefault(size, 256), model, (img, s, isSlim, view, o) => _imageProcessingService.GetIsometricBody(img, s, isSlim, view, o), smooth: true, angled: true);
 
     [HttpGet("mini/{username}")]
-    public Task<IActionResult> GetMini(string username, [FromQuery] int size = 128, [FromQuery] string? model = null) =>
-        RenderStyled(username, size, model, (img, s, slim, o) => StyledAvatars.Mini(img, s, slim, o, WantsBack()));
-
     [HttpGet("mini/{username}/{size}")]
     [HttpGet("mini/{username}/{size}.png")]
-    public Task<IActionResult> GetMiniRoute(string username, int size, [FromQuery] string? model = null) =>
-        RenderStyled(username, size, model, (img, s, slim, o) => StyledAvatars.Mini(img, s, slim, o, WantsBack()));
+    public Task<IActionResult> GetMini(string username, string? model = null, [FromRoute] int? size = null) =>
+        RenderStyled(username, SizeOrDefault(size, 128), model, (img, s, slim, o) => StyledAvatars.Mini(img, s, slim, o, WantsBack()));
 
     [HttpGet("drops/{username}")]
-    public Task<IActionResult> GetDrops(string username, [FromQuery] int size = 128, [FromQuery] string? model = null) =>
-        RenderStyled(username, size, model, (img, s, slim, o) => StyledAvatars.Drops(img, s, slim, o, WantsBack()), invertMirror: true);
-
     [HttpGet("drops/{username}/{size}")]
     [HttpGet("drops/{username}/{size}.png")]
-    public Task<IActionResult> GetDropsRoute(string username, int size, [FromQuery] string? model = null) =>
-        RenderStyled(username, size, model, (img, s, slim, o) => StyledAvatars.Drops(img, s, slim, o, WantsBack()), invertMirror: true);
+    public Task<IActionResult> GetDrops(string username, string? model = null, [FromRoute] int? size = null) =>
+        RenderStyled(username, SizeOrDefault(size, 128), model, (img, s, slim, o) => StyledAvatars.Drops(img, s, slim, o, WantsBack()), invertMirror: true);
 
     [HttpGet("pfp/{username}")]
-    public async Task<IActionResult> GetPfp(string username, [FromQuery] int size = 128)
-    {
-        return await RenderSkin(username, size, null, (img, s, _) => _imageProcessingService.GetPfp(img, s));
-    }
-
     [HttpGet("pfp/{username}/{size}")]
     [HttpGet("pfp/{username}/{size}.png")]
-    public async Task<IActionResult> GetPfpRoute(string username, int size)
-    {
-        return await RenderSkin(username, size, null, (img, s, _) => _imageProcessingService.GetPfp(img, s));
-    }
+    public Task<IActionResult> GetPfp(string username, [FromRoute] int? size = null) =>
+        RenderSkin(username, SizeOrDefault(size, 128), null, (img, s, _) => _imageProcessingService.GetPfp(img, s));
 
     [HttpGet("bust/{username}")]
-    public async Task<IActionResult> GetBust(string username, [FromQuery] int size = 100, [FromQuery] string? model = null)
-    {
-        return await RenderSkin(username, size, model, (img, s, isSlim) => _imageProcessingService.GetBust(img, s, isSlim));
-    }
-
     [HttpGet("bust/{username}/{size}")]
     [HttpGet("bust/{username}/{size}.png")]
-    public async Task<IActionResult> GetBustRoute(string username, int size, [FromQuery] string? model = null)
-    {
-        return await RenderSkin(username, size, model, (img, s, isSlim) => _imageProcessingService.GetBust(img, s, isSlim));
-    }
+    public Task<IActionResult> GetBust(string username, string? model = null, [FromRoute] int? size = null) =>
+        RenderSkin(username, SizeOrDefault(size, 100), model, (img, s, isSlim) => _imageProcessingService.GetBust(img, s, isSlim));
 
     private Task<IActionResult> RenderSkin(string username, int size, string? model, Func<Image<Rgba32>, int, bool, Image<Rgba32>> renderFunc, bool smooth = false) =>
         RenderSkin(username, size, model, (img, s, slim, _, _) => renderFunc(img, s, slim), smooth, angled: false);
 
     private async Task<IActionResult> RenderSkin(string username, int size, string? model, Func<Image<Rgba32>, int, bool, Tiny3DRenderer.View, Tiny3DRenderer.Options, Image<Rgba32>> renderFunc, bool smooth, bool angled)
     {
-        if (!IsValidUsername(username))
-            return BadRequest("Invalid username.");
-
-        if (!_skinService.TryParsePriority(Priority))
-            return BadRequest("Invalid priority. Use distinct digits: 1 Mojang, 2 Ely.by, 3 TLauncher, 4 SKMedix (e.g. ?priority=213).");
+        if (ValidateRequest(username) is { } invalid)
+            return invalid;
 
         if (size < 8 || size > 512)
             return BadRequest("Size must be between 8 and 512.");
@@ -392,47 +336,80 @@ public class AvatarController : ControllerBase
         if (TryCached(username) is { } hit)
             return hit;
 
-        var context = await _skinService.GetSkinContextAsync(username, Priority, HttpContext.RequestAborted);
-        if (context == null && NotFoundIfUnknown)
-            return NotFound("Player not found.");
+        var (context, skinBytes, error) = await ResolveAsync(username);
+        if (error != null)
+            return error;
 
-        var skinBytes = context?.SkinBytes ?? await _skinService.GetDefaultSkinAsync(HttpContext.RequestAborted);
+        return await RenderAsync(username, () =>
+        {
+            using var skinImage = Image.Load<Rgba32>(skinBytes!);
 
-        if (skinBytes == null)
-            return NotFound("Could not retrieve a default skin.");
+            // ?model=slim|classic wins, then the source's metadata, then the texture itself.
+            var isSlim = SkinModelDetector.ParseOverride(model)
+                         ?? ((context?.IsSlim ?? false) || SkinModelDetector.LooksSlim(skinImage));
 
-        using var skinImage = Image.Load<Rgba32>(skinBytes);
+            // The 3D render is smooth, so zooming in re-renders bigger instead of stretching a small image.
+            var renderSize = smooth && scale > 1 ? (int)Math.Min(2048, Math.Ceiling(size * scale)) : size;
+            using var resultImage = renderFunc(skinImage, renderSize, isSlim, view, options);
 
-        // ?model=slim|classic wins, then the source's metadata, then the texture itself.
-        var isSlim = SkinModelDetector.ParseOverride(model)
-                     ?? ((context?.IsSlim ?? false) || SkinModelDetector.LooksSlim(skinImage));
-
-        // The 3D render is smooth, so zooming in re-renders bigger instead of stretching a small image.
-        var renderSize = smooth && scale > 1 ? (int)Math.Min(2048, Math.Ceiling(size * scale)) : size;
-        using var resultImage = renderFunc(skinImage, renderSize, isSlim, view, options);
-
-        // Flat renders keep their own canvas; the 3D render's canvas is the requested size (minimum 64).
-        var canvas = smooth ? Math.Max(size, 64) : 0;
-        using var framed = Frame(resultImage, smooth ? canvas : resultImage.Width, smooth ? canvas : resultImage.Height, scale, dx, dy, smooth);
-
-        return await PngResult(framed, username);
+            // Flat renders keep their own canvas; the 3D render's canvas is the requested size (minimum 64).
+            var canvas = smooth ? Math.Max(size, 64) : 0;
+            using var framed = Frame(resultImage, smooth ? canvas : resultImage.Width, smooth ? canvas : resultImage.Height, scale, dx, dy, smooth);
+            return EncodePng(framed);
+        });
     }
 
-    /// <summary>Resolves the player's skin, falling back to the default skin when no source knows the name.</summary>
-    private async Task<byte[]?> ResolveSkinBytesAsync(string username)
-    {
-        var skin = await _skinService.GetSkinAsync(username, Priority, HttpContext.RequestAborted);
-        if (skin == null && NotFoundIfUnknown)
-            return null;
+    /// <summary>Set when the sources couldn't answer and we fell back to the default skin: such a response must not be cached for long.</summary>
+    private bool _degraded;
 
-        return skin ?? await _skinService.GetDefaultSkinAsync(HttpContext.RequestAborted);
+    /// <summary>
+    /// Looks the player up and picks the skin to draw. A player nobody knows gets the default skin (or 404 with ?default=404).
+    /// When the sources are only unavailable, the default skin is still served but marked <see cref="_degraded"/>,
+    /// and ?default=404 answers 503 instead of claiming the player doesn't exist.
+    /// </summary>
+    private async Task<(SkinContext? Context, byte[]? Bytes, IActionResult? Error)> ResolveAsync(string username)
+    {
+        var lookup = await _skinService.LookupAsync(username, Priority, HttpContext.RequestAborted);
+        if (lookup.Status == SkinLookupStatus.Found)
+            return (lookup.Context, lookup.Context!.SkinBytes, null);
+
+        if (NotFoundIfUnknown)
+        {
+            if (lookup.Status == SkinLookupStatus.Unavailable)
+            {
+                Response.Headers.RetryAfter = "20";
+                return (null, null, StatusCode(StatusCodes.Status503ServiceUnavailable, "Skin sources are temporarily unavailable."));
+            }
+            return (null, null, NotFound("Player not found."));
+        }
+
+        _degraded = lookup.Status == SkinLookupStatus.Unavailable;
+        var fallback = await _skinService.GetDefaultSkinAsync(HttpContext.RequestAborted);
+        return fallback == null
+            ? (null, null, NotFound("Could not retrieve a default skin."))
+            : (null, fallback, null);
+    }
+
+    /// <summary>Rejects a bad username or ?priority= before any work is done.</summary>
+    private IActionResult? ValidateRequest(string username)
+    {
+        if (!IsValidUsername(username))
+            return BadRequest("Invalid username.");
+
+        if (!_skinService.TryParsePriority(Priority))
+            return BadRequest("Invalid priority. Use distinct digits: 1 Mojang, 2 Ely.by, 3 TLauncher, 4 SKMedix (e.g. ?priority=213).");
+
+        return null;
     }
 
     internal static bool IsValidUsername(string username)
     {
         return !string.IsNullOrWhiteSpace(username)
-               && System.Text.RegularExpressions.Regex.IsMatch(username, UsernamePattern);
+               && UsernameRegex().IsMatch(username);
     }
+
+    [System.Text.RegularExpressions.GeneratedRegex(UsernamePattern)]
+    private static partial System.Text.RegularExpressions.Regex UsernameRegex();
 
     /// <summary>Applies scale and offset, or returns a copy untouched when there is nothing to do.</summary>
     private Image<Rgba32> Frame(Image<Rgba32> image, int canvasW, int canvasH, float scale, int dx, int dy, bool smooth)
@@ -443,6 +420,8 @@ public class AvatarController : ControllerBase
         return _imageProcessingService.Reframe(image, canvasW, canvasH, scale, dx, dy, smooth);
     }
 
+    private string CacheControlValue => _degraded ? "public, max-age=20" : "public, max-age=300, s-maxage=900, stale-while-revalidate=600";
+
     /// <summary>Cache key for the current request: path and query, case-insensitive (usernames are).</summary>
     private string CacheKey => $"{Request.Path}{Request.QueryString}".ToLowerInvariant();
 
@@ -450,19 +429,39 @@ public class AvatarController : ControllerBase
     private IActionResult? TryCached(string username) =>
         _renderCache.TryGet(CacheKey, out var image) && image != null ? ImageResult(image, username) : null;
 
-    private async Task<IActionResult> PngResult(Image<Rgba32> image, string username)
+    private static byte[] EncodePng(Image<Rgba32> image)
     {
         using var ms = new MemoryStream();
-        await image.SaveAsPngAsync(ms);
+        image.SaveAsPng(ms);
+        return ms.ToArray();
+    }
 
-        var rendered = _renderCache.Add(CacheKey, ms.ToArray());
+    /// <summary>
+    /// Runs the render through the scheduler (bounded concurrency, one render per image) and answers with the PNG.
+    /// When the server is saturated it answers 503 so callers back off instead of queueing without limit.
+    /// </summary>
+    private async Task<IActionResult> RenderAsync(string username, Func<byte[]> render)
+    {
+        byte[] png;
+        try
+        {
+            png = await _renderScheduler.RunAsync(CacheKey, render, HttpContext.RequestAborted);
+        }
+        catch (RenderBusyException)
+        {
+            Response.Headers.RetryAfter = "1";
+            return StatusCode(StatusCodes.Status503ServiceUnavailable, "The server is busy rendering. Try again shortly.");
+        }
+
+        // A fallback image drawn because the sources were down must not be remembered as the player's avatar.
+        var rendered = _degraded ? RenderCache.Create(png) : _renderCache.Add(CacheKey, png);
         return ImageResult(rendered, username);
     }
 
     /// <summary>Sends the PNG with an ETag; the framework answers a matching If-None-Match with 304.</summary>
     private IActionResult ImageResult(RenderedImage image, string username)
     {
-        Response.Headers.CacheControl = "public, max-age=300";
+        Response.Headers.CacheControl = CacheControlValue;
         var imageUrl = $"{Request.Scheme}://{Request.Host}/avatar/{Uri.EscapeDataString(username)}?size=64";
         Response.Headers["Link"] = $"<{imageUrl}>; rel=\"icon\"; type=\"image/png\"";
 

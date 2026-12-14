@@ -19,10 +19,13 @@ public sealed class RenderCache
 
     public bool TryGet(string key, out RenderedImage? image) => _cache.TryGetValue(key, out image);
 
+    /// <summary>Wraps a PNG with its ETag without remembering it.</summary>
+    public static RenderedImage Create(byte[] png) =>
+        new(png, $"\"{Convert.ToHexString(SHA256.HashData(png), 0, 8).ToLowerInvariant()}\"");
+
     public RenderedImage Add(string key, byte[] png)
     {
-        var etag = $"\"{Convert.ToHexString(SHA256.HashData(png), 0, 8).ToLowerInvariant()}\"";
-        var image = new RenderedImage(png, etag);
+        var image = Create(png);
         _cache.Set(key, image, new MemoryCacheEntryOptions
         {
             Size = png.Length,
