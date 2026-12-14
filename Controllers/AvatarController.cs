@@ -9,11 +9,12 @@ namespace MegaSkins.Controllers;
 
 [ApiController]
 [Route("")]
-public class AvatarController : ControllerBase
+public partial class AvatarController : ControllerBase
 {
     private readonly ISkinService _skinService;
     private readonly IImageProcessingService _imageProcessingService;
     private readonly RenderCache _renderCache;
+    private readonly RenderScheduler _renderScheduler;
 
     /// <summary><c>?default=404</c> returns 404 for unknown players instead of the default skin.</summary>
     private bool NotFoundIfUnknown => Request.Query["default"].FirstOrDefault() == "404";
@@ -166,8 +167,9 @@ public class AvatarController : ControllerBase
 
     private const string UsernamePattern = @"^[\p{L}0-9\-_.!$%^&*()\[\]:;]+$";
 
-    public AvatarController(ISkinService skinService, IImageProcessingService imageProcessingService, RenderCache renderCache)
+    public AvatarController(ISkinService skinService, IImageProcessingService imageProcessingService, RenderCache renderCache, RenderScheduler renderScheduler)
     {
+        _renderScheduler = renderScheduler;
         _renderCache = renderCache;
         _skinService = skinService;
         _imageProcessingService = imageProcessingService;
@@ -217,11 +219,13 @@ public class AvatarController : ControllerBase
         if (error != null)
             return error;
 
-        using var skinImage = Image.Load<Rgba32>(skinBytes!);
-        using var avatar = _imageProcessingService.GetAvatar(skinImage, size);
-
-        using var framed = Frame(avatar, avatar.Width, avatar.Height, scale, dx, dy, smooth: false);
-        return await PngResult(framed, username);
+        return await RenderAsync(username, () =>
+        {
+            using var skinImage = Image.Load<Rgba32>(skinBytes!);
+            using var avatar = _imageProcessingService.GetAvatar(skinImage, size);
+            using var framed = Frame(avatar, avatar.Width, avatar.Height, scale, dx, dy, smooth: false);
+            return EncodePng(framed);
+        });
     }
 
     [HttpGet("body/{username}")]
@@ -336,21 +340,23 @@ public class AvatarController : ControllerBase
         if (error != null)
             return error;
 
-        using var skinImage = Image.Load<Rgba32>(skinBytes!);
+        return await RenderAsync(username, () =>
+        {
+            using var skinImage = Image.Load<Rgba32>(skinBytes!);
 
-        // ?model=slim|classic wins, then the source's metadata, then the texture itself.
-        var isSlim = SkinModelDetector.ParseOverride(model)
-                     ?? ((context?.IsSlim ?? false) || SkinModelDetector.LooksSlim(skinImage));
+            // ?model=slim|classic wins, then the source's metadata, then the texture itself.
+            var isSlim = SkinModelDetector.ParseOverride(model)
+                         ?? ((context?.IsSlim ?? false) || SkinModelDetector.LooksSlim(skinImage));
 
-        // The 3D render is smooth, so zooming in re-renders bigger instead of stretching a small image.
-        var renderSize = smooth && scale > 1 ? (int)Math.Min(2048, Math.Ceiling(size * scale)) : size;
-        using var resultImage = renderFunc(skinImage, renderSize, isSlim, view, options);
+            // The 3D render is smooth, so zooming in re-renders bigger instead of stretching a small image.
+            var renderSize = smooth && scale > 1 ? (int)Math.Min(2048, Math.Ceiling(size * scale)) : size;
+            using var resultImage = renderFunc(skinImage, renderSize, isSlim, view, options);
 
-        // Flat renders keep their own canvas; the 3D render's canvas is the requested size (minimum 64).
-        var canvas = smooth ? Math.Max(size, 64) : 0;
-        using var framed = Frame(resultImage, smooth ? canvas : resultImage.Width, smooth ? canvas : resultImage.Height, scale, dx, dy, smooth);
-
-        return await PngResult(framed, username);
+            // Flat renders keep their own canvas; the 3D render's canvas is the requested size (minimum 64).
+            var canvas = smooth ? Math.Max(size, 64) : 0;
+            using var framed = Frame(resultImage, smooth ? canvas : resultImage.Width, smooth ? canvas : resultImage.Height, scale, dx, dy, smooth);
+            return EncodePng(framed);
+        });
     }
 
     /// <summary>Set when the sources couldn't answer and we fell back to the default skin: such a response must not be cached for long.</summary>
@@ -399,8 +405,11 @@ public class AvatarController : ControllerBase
     internal static bool IsValidUsername(string username)
     {
         return !string.IsNullOrWhiteSpace(username)
-               && System.Text.RegularExpressions.Regex.IsMatch(username, UsernamePattern);
+               && UsernameRegex().IsMatch(username);
     }
+
+    [System.Text.RegularExpressions.GeneratedRegex(UsernamePattern)]
+    private static partial System.Text.RegularExpressions.Regex UsernameRegex();
 
     /// <summary>Applies scale and offset, or returns a copy untouched when there is nothing to do.</summary>
     private Image<Rgba32> Frame(Image<Rgba32> image, int canvasW, int canvasH, float scale, int dx, int dy, bool smooth)
@@ -411,7 +420,7 @@ public class AvatarController : ControllerBase
         return _imageProcessingService.Reframe(image, canvasW, canvasH, scale, dx, dy, smooth);
     }
 
-    private string CacheControlValue => _degraded ? "public, max-age=20" : "public, max-age=300";
+    private string CacheControlValue => _degraded ? "public, max-age=20" : "public, max-age=300, s-maxage=900, stale-while-revalidate=600";
 
     /// <summary>Cache key for the current request: path and query, case-insensitive (usernames are).</summary>
     private string CacheKey => $"{Request.Path}{Request.QueryString}".ToLowerInvariant();
@@ -420,13 +429,32 @@ public class AvatarController : ControllerBase
     private IActionResult? TryCached(string username) =>
         _renderCache.TryGet(CacheKey, out var image) && image != null ? ImageResult(image, username) : null;
 
-    private async Task<IActionResult> PngResult(Image<Rgba32> image, string username)
+    private static byte[] EncodePng(Image<Rgba32> image)
     {
         using var ms = new MemoryStream();
-        await image.SaveAsPngAsync(ms);
+        image.SaveAsPng(ms);
+        return ms.ToArray();
+    }
+
+    /// <summary>
+    /// Runs the render through the scheduler (bounded concurrency, one render per image) and answers with the PNG.
+    /// When the server is saturated it answers 503 so callers back off instead of queueing without limit.
+    /// </summary>
+    private async Task<IActionResult> RenderAsync(string username, Func<byte[]> render)
+    {
+        byte[] png;
+        try
+        {
+            png = await _renderScheduler.RunAsync(CacheKey, render, HttpContext.RequestAborted);
+        }
+        catch (RenderBusyException)
+        {
+            Response.Headers.RetryAfter = "1";
+            return StatusCode(StatusCodes.Status503ServiceUnavailable, "The server is busy rendering. Try again shortly.");
+        }
 
         // A fallback image drawn because the sources were down must not be remembered as the player's avatar.
-        var rendered = _degraded ? RenderCache.Create(ms.ToArray()) : _renderCache.Add(CacheKey, ms.ToArray());
+        var rendered = _degraded ? RenderCache.Create(png) : _renderCache.Add(CacheKey, png);
         return ImageResult(rendered, username);
     }
 

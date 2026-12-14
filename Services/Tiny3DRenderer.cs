@@ -51,8 +51,9 @@ public static class Tiny3DRenderer
     {
         var isometric = mode != Mode.BigHead;
         var outSize = Math.Clamp(size, 64, 2048);
-        // Keep the supersampled buffer under 4096 px a side.
-        int ss = Math.Max(1, Math.Min(Math.Clamp(opt.Antialias, 1, 4), 4096 / outSize)), w = outSize * ss, h = outSize * ss;
+        // Keep the supersampled buffer under 2048 px a side: cost grows with its area, so antialiasing
+        // a very large render is scaled back instead of costing several times more than a normal one.
+        int ss = Math.Max(1, Math.Min(Math.Clamp(opt.Antialias, 1, 4), 2048 / outSize)), w = outSize * ss, h = outSize * ss;
 
         var tex = new Texture(skin);
         var legacy = skin.Height <= 32;

@@ -100,7 +100,7 @@ public class RouteTests : IClassFixture<AppFactory>
 
         _factory.Source.Handler = _ => Task.FromResult<MegaSkins.Services.SkinContext?>(new MegaSkins.Services.SkinContext(Skins.Steve(), false));
         var ok = await _client.GetAsync("/avatar/healthy-d/64");
-        Assert.Equal("public, max-age=300", ok.Headers.CacheControl?.ToString());
+        Assert.Equal("public, max-age=300, s-maxage=900, stale-while-revalidate=600", ok.Headers.CacheControl?.ToString());
         Assert.True(cache.TryGet("/avatar/healthy-d/64", out _));
     }
 

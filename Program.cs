@@ -9,6 +9,8 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers();
 builder.Services.AddMemoryCache();
 builder.Services.AddSingleton<RenderCache>();
+builder.Services.AddSingleton<RenderScheduler>();
+builder.Services.AddHostedService<WarmUpService>();
 
 // Per-client request limit. Set RateLimit:PermitsPerMinute to 0 to turn it off.
 var permitsPerMinute = builder.Configuration.GetValue("RateLimit:PermitsPerMinute", 120);
