@@ -305,8 +305,8 @@ public static class Tiny3DRenderer
         {
             (new double[] { 0, 0, 1 }, new[] { new[] { -a, b, c }, new[] { a, b, c }, new[] { a, -b, c }, new[] { -a, -b, c } }, new[] { u0 + td, v0 + td, tw, th }),
             (new double[] { 0, 0, -1 }, new[] { new[] { a, b, -c }, new[] { -a, b, -c }, new[] { -a, -b, -c }, new[] { a, -b, -c } }, new[] { u0 + 2 * td + tw, v0 + td, tw, th }),
-            (new double[] { 1, 0, 0 }, new[] { new[] { a, b, c }, new[] { a, b, -c }, new[] { a, -b, -c }, new[] { a, -b, c } }, new[] { u0, v0 + td, td, th }),
-            (new double[] { -1, 0, 0 }, new[] { new[] { -a, b, -c }, new[] { -a, b, c }, new[] { -a, -b, c }, new[] { -a, -b, -c } }, new[] { u0 + td + tw, v0 + td, td, th }),
+            (new double[] { 1, 0, 0 }, new[] { new[] { a, b, c }, new[] { a, b, -c }, new[] { a, -b, -c }, new[] { a, -b, c } }, new[] { u0 + td + tw, v0 + td, td, th }),
+            (new double[] { -1, 0, 0 }, new[] { new[] { -a, b, -c }, new[] { -a, b, c }, new[] { -a, -b, c }, new[] { -a, -b, -c } }, new[] { u0, v0 + td, td, th }),
             (new double[] { 0, 1, 0 }, new[] { new[] { -a, b, -c }, new[] { a, b, -c }, new[] { a, b, c }, new[] { -a, b, c } }, new[] { u0 + td, v0, tw, td }),
             (new double[] { 0, -1, 0 }, new[] { new[] { -a, -b, c }, new[] { a, -b, c }, new[] { a, -b, -c }, new[] { -a, -b, -c } }, new[] { u0 + td + tw, v0, tw, td }),
         };
