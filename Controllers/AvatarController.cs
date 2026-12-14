@@ -131,7 +131,7 @@ public class AvatarController : ControllerBase
     /// <summary><c>?view=back</c> renders the back of the player; <c>front</c> (default) the front.</summary>
     private bool WantsBack() => string.Equals(Request.Query["view"].FirstOrDefault(), "back", StringComparison.OrdinalIgnoreCase);
 
-    /// <summary><c>?mirror=left</c> flips the render horizontally; <c>right</c> (default) leaves it as is.</summary>
+    /// <summary><c>?mirror=left</c> flips the render horizontally; <c>right</c> (default) leaves it as is. Drops is drawn facing the other way, so its flip is inverted.</summary>
     private bool WantsMirror() => string.Equals(Request.Query["mirror"].FirstOrDefault(), "left", StringComparison.OrdinalIgnoreCase);
 
     private string? ValidateViewParams()
@@ -146,22 +146,22 @@ public class AvatarController : ControllerBase
     }
 
     private async Task<IActionResult> RenderFlat(string username, int size, string? model,
-        Func<Image<Rgba32>, int, bool, Image<Rgba32>> render)
+        Func<Image<Rgba32>, int, bool, Image<Rgba32>> render, bool invertMirror = false)
     {
         if (ValidateViewParams() is { } err) return BadRequest(err);
         return await RenderSkin(username, size, model, (img, s, slim) =>
         {
             var result = render(img, s, slim);
-            if (WantsMirror()) result.Mutate(c => c.Flip(FlipMode.Horizontal));
+            if (WantsMirror() != invertMirror) result.Mutate(c => c.Flip(FlipMode.Horizontal));
             return result;
         });
     }
 
     private async Task<IActionResult> RenderStyled(string username, int size, string? model,
-        Func<Image<Rgba32>, int, bool, Tiny3DRenderer.Options, Image<Rgba32>> render)
+        Func<Image<Rgba32>, int, bool, Tiny3DRenderer.Options, Image<Rgba32>> render, bool invertMirror = false)
     {
         if (!TryGetOptions(out var options, out var optError)) return BadRequest(optError);
-        return await RenderFlat(username, size, model, (img, s, slim) => render(img, s, slim, options));
+        return await RenderFlat(username, size, model, (img, s, slim) => render(img, s, slim, options), invertMirror);
     }
 
     private const string UsernamePattern = @"^[\p{L}0-9\-_.!$%^&*()\[\]:;]+$";
@@ -331,12 +331,12 @@ public class AvatarController : ControllerBase
 
     [HttpGet("drops/{username}")]
     public Task<IActionResult> GetDrops(string username, [FromQuery] int size = 128, [FromQuery] string? model = null) =>
-        RenderStyled(username, size, model, (img, s, slim, o) => StyledAvatars.Drops(img, s, slim, o, WantsBack()));
+        RenderStyled(username, size, model, (img, s, slim, o) => StyledAvatars.Drops(img, s, slim, o, WantsBack()), invertMirror: true);
 
     [HttpGet("drops/{username}/{size}")]
     [HttpGet("drops/{username}/{size}.png")]
     public Task<IActionResult> GetDropsRoute(string username, int size, [FromQuery] string? model = null) =>
-        RenderStyled(username, size, model, (img, s, slim, o) => StyledAvatars.Drops(img, s, slim, o, WantsBack()));
+        RenderStyled(username, size, model, (img, s, slim, o) => StyledAvatars.Drops(img, s, slim, o, WantsBack()), invertMirror: true);
 
     [HttpGet("pfp/{username}")]
     public async Task<IActionResult> GetPfp(string username, [FromQuery] int size = 128)
