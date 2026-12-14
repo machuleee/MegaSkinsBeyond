@@ -180,7 +180,7 @@ public class ImageProcessingService : IImageProcessingService
             Image<Rgba32> leftArmBack;
 
             if (is64x64)
-                leftArmBack = ExtractPart(skin, isSlim ? 42 : 44, 52, armWidth, 12, isSlim ? 58 : 60, 52);
+                leftArmBack = ExtractPart(skin, isSlim ? 43 : 44, 52, armWidth, 12, isSlim ? 59 : 60, 52);
             else
                 leftArmBack = rightArmBack.Clone(ctx => ctx.Flip(FlipMode.Horizontal));
 

@@ -51,10 +51,52 @@ public static class StyledAvatars
         return canvas;
     }
 
-    /// <summary>Chibi: full-size head on a half-size body (torso 4x6, arms 2x6, legs 2x4).</summary>
-    public static Image<Rgba32> Mini(Image<Rgba32> skin, int size, bool slim, Tiny3DRenderer.Options opt)
+    /// <summary>Back view of the whole player on a 16x32 canvas, with per-part second layers.</summary>
+    public static Image<Rgba32> ComposeBack(Image<Rgba32> skin, bool slim, Tiny3DRenderer.Options opt)
     {
-        using var full = ComposeFront(skin, slim, opt);
+        var canvas = new Image<Rgba32>(16, 32);
+        var legacy = skin.Height <= 32;
+        var aw = slim ? 3 : 4;
+
+        void Draw(int sx, int sy, int w, int h, int dx, int dy, bool flip = false)
+        {
+            if (sx + w > skin.Width || sy + h > skin.Height) return;
+            using var piece = skin.Clone(c => { c.Crop(new Rectangle(sx, sy, w, h)); if (flip) c.Flip(FlipMode.Horizontal); });
+            canvas.Mutate(c => c.DrawImage(piece, new Point(dx, dy), 1f));
+        }
+
+        Draw(24, 8, 8, 8, 4, 0);
+        if (opt.Hat) Draw(56, 8, 8, 8, 4, 0);
+
+        Draw(32, 20, 8, 12, 4, 8);
+        if (!legacy && opt.Jacket) Draw(32, 36, 8, 12, 4, 8);
+
+        // Back view: the player's left limbs sit on the left of the canvas.
+        var rightArmX = 40 + 8 + aw;
+        if (legacy) Draw(rightArmX, 20, aw, 12, slim ? 1 : 0, 8, flip: true);
+        else
+        {
+            Draw(32 + 8 + aw, 52, aw, 12, slim ? 1 : 0, 8);
+            if (opt.LeftSleeve) Draw(48 + 8 + aw, 52, aw, 12, slim ? 1 : 0, 8);
+        }
+        Draw(rightArmX, 20, aw, 12, 12, 8);
+        if (!legacy && opt.RightSleeve) Draw(rightArmX, 36, aw, 12, 12, 8);
+
+        if (legacy) Draw(12, 20, 4, 12, 4, 20, flip: true);
+        else
+        {
+            Draw(28, 52, 4, 12, 4, 20);
+            if (opt.LeftPants) Draw(12, 52, 4, 12, 4, 20);
+        }
+        Draw(12, 20, 4, 12, 8, 20);
+        if (!legacy && opt.RightPants) Draw(12, 36, 4, 12, 8, 20);
+        return canvas;
+    }
+
+    /// <summary>Chibi: full-size head on a half-size body (torso 4x6, arms 2x6, legs 2x4).</summary>
+    public static Image<Rgba32> Mini(Image<Rgba32> skin, int size, bool slim, Tiny3DRenderer.Options opt, bool back = false)
+    {
+        using var full = back ? ComposeBack(skin, slim, opt) : ComposeFront(skin, slim, opt);
         var canvas = new Image<Rgba32>(10, 20);
 
         void Put(Rectangle src, int w, int h, int dx, int dy)
@@ -224,7 +266,8 @@ public static class StyledAvatars
 
         // Scale the grid onto a square canvas, centred, figure height = 88% of the canvas.
         var scale = size * DropsFigure / DropsH;
-        double startX = (size - DropsW * scale) / 2, startY = (size - DropsH * scale) / 2;
+        // Centre on the drawn figure (columns 2..24), not the grid, so a horizontal flip doesn't shift it sideways.
+        double startX = (size - 23 * scale) / 2 - 2 * scale, startY = (size - DropsH * scale) / 2;
         var img = new Image<Rgba32>(size, size);
         for (var y = 0; y < size; y++)
             for (var x = 0; x < size; x++)

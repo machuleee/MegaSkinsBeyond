@@ -44,9 +44,9 @@ The container listens on port `8080` and runs as a non-root user.
 
 ## API Endpoints
 
-Avatar, bust, body, back-body and `/3dpfp` endpoints take `?scale=` (0.1 to 4, default 1) to zoom the character inside the image, and `?x=` / `?y=` (whole pixels, -2048 to 2048, default 0) to move it; positive x is right and positive y is down. The image keeps its size, the background stays transparent and anything pushed outside is cropped. Offsets are applied after scaling. Out-of-range or non-numeric values return 400. Example: `/body/Notch?size=300&scale=0.6&x=-20&y=40`.
+Avatar, bust, body and `/3dpfp` endpoints take `?scale=` (0.1 to 4, default 1) to zoom the character inside the image, and `?x=` / `?y=` (whole pixels, -2048 to 2048, default 0) to move it; positive x is right and positive y is down. The image keeps its size, the background stays transparent and anything pushed outside is cropped. Offsets are applied after scaling. Out-of-range or non-numeric values return 400. Example: `/body/Notch?size=300&scale=0.6&x=-20&y=40`.
 
-Body, back and bust endpoints also take `?model=slim|classic` to override the detected arm model (default: source metadata, then pixel detection).
+Body and bust endpoints also take `?model=slim|classic` to override the detected arm model (default: source metadata, then pixel detection).
 
 All image and skin endpoints, and the 3D viewer, take `?priority=` to choose which skin source is tried first. Each digit is a source: `1` Mojang, `2` Ely.by, `3` TLauncher, `4` SKMedix. `?priority=213` tries Ely.by, then Mojang, then TLauncher, and sources you leave out are still used afterwards as fallbacks in the default order. The default is Mojang, Ely.by, SKMedix, TLauncher. Repeated or unknown digits return 400.
 
@@ -100,21 +100,20 @@ GET /isohead/{username}/{size}.png
 ```
 Returns the head (with hat layer) as an isometric cube on a transparent PNG, using an orthographic camera (default 256px). `?yaw=` (-360 to 360) and `?pitch=` (-90 to 90) rotate the camera in degrees; the defaults are -45 and 35.264. `/3dpfp` takes the same `yaw` and `pitch` (defaults -38 and 33). Out-of-range values return 400.
 
-### Body (Front)
+### Body
 ```
 GET /body/{username}?size={pixels}
 GET /body/{username}/{size}
 GET /body/{username}/{size}.png
 ```
-Returns the full body front view.
+Returns the full body, front by default. Add `?view=back` for the back view and `?mirror=left` to flip it horizontally.
 
-### Body (Back)
+### Mini (Chibi) and Drops
 ```
-GET /body/back/{username}?size={pixels}
-GET /body/back/{username}/{size}
-GET /body/back/{username}/{size}.png
+GET /mini/{username}?size={pixels}
+GET /drops/{username}?size={pixels}
 ```
-Returns the full body back view.
+Flat pixel-art styles (default 128px). Both take the layer toggles (`hat`, `jacket`, `sleeves`, `pants`, `lsleeve`, `rsleeve`, `lpants`, `rpants`) and `?mirror=left|right` (`left` flips horizontally, `right` is the default). `/mini` also takes `?view=front|back` (default front). Other values return 400.
 
 ### 3D Viewer
 ```

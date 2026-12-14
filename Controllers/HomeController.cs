@@ -452,7 +452,7 @@ public class HomeController : ControllerBase
                 <div class=""endpoint-section"">
                     <div class=""endpoint-info"">
                         <h2>Mini (Chibi)</h2>
-                        <p class=""endpoint-desc"">A big-head chibi: full-size head on a half-size body, in flat pixel art. Takes the layer toggles. Defaults to 128px.</p>
+                        <p class=""endpoint-desc"">A big-head chibi: full-size head on a half-size body, in flat pixel art. Takes the layer toggles, <code>?view=back</code> for the back and <code>?mirror=left</code> to flip it. Defaults to 128px.</p>
                         <div class=""code-block"">
                             <span class=""code-line""><span class=""method"">GET</span><span class=""url"">/mini/{username}?size={pixels}&amp;hat=0</span></span>
                             <span class=""code-line""><span class=""method"">GET</span><span class=""url"">/mini/{username}/{size}.png</span></span>
@@ -466,7 +466,7 @@ public class HomeController : ControllerBase
                 <div class=""endpoint-section"">
                     <div class=""endpoint-info"">
                         <h2>Drops</h2>
-                        <p class=""endpoint-desc"">An oversized head turned to show its side, with a squashed body and limbs peeking out below, in the Mojang drops style. Takes the layer toggles. Defaults to 128px.</p>
+                        <p class=""endpoint-desc"">An oversized head turned to show its side, with a squashed body and limbs peeking out below, in the Mojang drops style. Takes <code>?mirror=left</code> to flip it and the layer toggles. Defaults to 128px.</p>
                         <div class=""code-block"">
                             <span class=""code-line""><span class=""method"">GET</span><span class=""url"">/drops/{username}?size={pixels}&amp;jacket=0</span></span>
                             <span class=""code-line""><span class=""method"">GET</span><span class=""url"">/drops/{username}/{size}.png</span></span>
@@ -509,34 +509,18 @@ public class HomeController : ControllerBase
 
                 <hr class=""divider"">
 
-                <!-- Body Front -->
+                <!-- Body -->
                 <div class=""endpoint-section"">
                     <div class=""endpoint-info"">
-                        <h2>Body (Front)</h2>
-                        <p class=""endpoint-desc"">The full body view from the front. Shows off the player's outfit in all its glory.</p>
+                        <h2>Body</h2>
+                        <p class=""endpoint-desc"">The full body, front by default. Add <code>?view=back</code> for the back, and <code>?mirror=left</code> to flip it.</p>
                         <div class=""code-block"">
                             <span class=""code-line""><span class=""method"">GET</span><span class=""url"">/body/{username}?size={pixels}</span></span>
                             <span class=""code-line""><span class=""method"">GET</span><span class=""url"">/body/{username}/{size}</span></span>
                             <span class=""code-line""><span class=""method"">GET</span><span class=""url"">/body/{username}/{size}.png</span></span>
                         </div>
                     </div>
-                    <img src=""/body/MegalodonUwU?size=180"" alt=""Body Front Preview"" class=""preview-image"">
-                </div>
-
-                <hr class=""divider"">
-
-                <!-- Body Back -->
-                <div class=""endpoint-section"">
-                    <div class=""endpoint-info"">
-                        <h2>Body (Back)</h2>
-                        <p class=""endpoint-desc"">The full body view from the back. Because sometimes you need to see the back design.</p>
-                        <div class=""code-block"">
-                            <span class=""code-line""><span class=""method"">GET</span><span class=""url"">/body/back/{username}?size={pixels}</span></span>
-                            <span class=""code-line""><span class=""method"">GET</span><span class=""url"">/body/back/{username}/{size}</span></span>
-                            <span class=""code-line""><span class=""method"">GET</span><span class=""url"">/body/back/{username}/{size}.png</span></span>
-                        </div>
-                    </div>
-                    <img src=""/body/back/MegalodonUwU?size=180"" alt=""Body Back Preview"" class=""preview-image"">
+                    <img src=""/body/MegalodonUwU?size=180"" alt=""Body Preview"" class=""preview-image"">
                 </div>
 
                 <hr class=""divider"">
@@ -582,6 +566,8 @@ public class HomeController : ControllerBase
                             <tr><td><code>scale</code></td><td>Zoom the character inside the image, from <code>0.1</code> to <code>4</code> (default <code>1</code>). The image keeps its size: below 1 shrinks the character, above 1 zooms in and crops the edges. The background stays transparent.</td><td>Avatar, bust, body, pfp, 3dpfp</td></tr>
                             <tr><td><code>x</code>, <code>y</code></td><td>Move the character by whole pixels, <code>-2048</code> to <code>2048</code> (default <code>0</code>). Positive <code>x</code> moves right, positive <code>y</code> moves down. Applied after <code>scale</code>.</td><td>Avatar, bust, body, pfp, 3dpfp</td></tr>
                             <tr><td><code>model</code></td><td><code>slim</code> or <code>classic</code>. Forces the arm model; by default it comes from the skin source, then from the texture.</td><td>Bust, body, 3dpfp</td></tr>
+                            <tr><td><code>view</code></td><td><code>front</code> (default) or <code>back</code>. Anything else returns 400.</td><td>Body, mini</td></tr>
+                            <tr><td><code>mirror</code></td><td><code>left</code> flips the image horizontally; <code>right</code> (default) leaves it as is. Anything else returns 400.</td><td>Body, mini, drops</td></tr>
                             <tr><td><code>yaw</code>, <code>pitch</code></td><td>Rotate the camera in degrees. <code>yaw</code> -360 to 360 turns around the player, <code>pitch</code> -90 to 90 looks down (positive) or up. Defaults: -38 / 33 for 3dpfp, -45 / 35.264 for the isometric renders.</td><td>3dpfp, isohead, isobust, isobody</td></tr>
                             <tr><td><code>hat</code>, <code>jacket</code>, <code>sleeves</code>, <code>pants</code></td><td>Second-layer toggles. <code>0</code>, <code>false</code> or <code>off</code> hides that overlay. Single limbs: <code>lsleeve</code>, <code>rsleeve</code>, <code>lpants</code>, <code>rpants</code>.</td><td>3dpfp, isohead, isobust, isobody, mini, drops</td></tr>
                             <tr><td><code>aa</code> / <code>antialias</code></td><td><code>off</code> (or <code>0</code>) disables antialiasing, <code>1</code> to <code>4</code> sets the supersampling level (default <code>3</code>).</td><td>3dpfp, isohead, isobust, isobody</td></tr>
@@ -619,8 +605,7 @@ public class HomeController : ControllerBase
                             <option value=""drops"">Drops</option>
                             <option value=""isobust"">Isometric Bust</option>
                             <option value=""isobody"">Isometric Body</option>
-                            <option value=""body"">Body (Front)</option>
-                            <option value=""body/back"">Body (Back)</option>
+                            <option value=""body"">Body</option>
                             <option value=""skin"">Raw Skin</option>
                             <option value=""3d"">3D Viewer</option>
                         </select>
@@ -631,6 +616,20 @@ public class HomeController : ControllerBase
                             <option value="""">Auto</option>
                             <option value=""classic"">Classic</option>
                             <option value=""slim"">Slim</option>
+                        </select>
+                    </div>
+                    <div class=""control-group"">
+                        <label for=""pg-view"">View</label>
+                        <select id=""pg-view"">
+                            <option value="""">Front</option>
+                            <option value=""back"">Back</option>
+                        </select>
+                    </div>
+                    <div class=""control-group"">
+                        <label for=""pg-mirror"">Mirror</label>
+                        <select id=""pg-mirror"">
+                            <option value="""">Right (default)</option>
+                            <option value=""left"">Left</option>
                         </select>
                     </div>
                     <div class=""control-group"">
@@ -737,7 +736,7 @@ public class HomeController : ControllerBase
 
         // Wait for typing to pause; otherwise every partial name becomes a Mojang lookup.
         let updateTimer;
-        ['pg-username', 'pg-size', 'pg-type', 'pg-model', 'pg-priority', 'pg-scale', 'pg-x', 'pg-y', 'pg-yaw', 'pg-pitch', 'pg-hat', 'pg-jacket', 'pg-sleeves', 'pg-pants', 'pg-aa'].forEach(id => {
+        ['pg-username', 'pg-size', 'pg-type', 'pg-model', 'pg-view', 'pg-mirror', 'pg-priority', 'pg-scale', 'pg-x', 'pg-y', 'pg-yaw', 'pg-pitch', 'pg-hat', 'pg-jacket', 'pg-sleeves', 'pg-pants', 'pg-aa'].forEach(id => {
             document.getElementById(id).addEventListener('input', () => {
                 clearTimeout(updateTimer);
                 updateTimer = setTimeout(updatePlayground, 350);
@@ -768,7 +767,7 @@ public class HomeController : ControllerBase
             document.getElementById('pg-size').disabled = sizeless;
 
             // model only affects the rendered bodies; priority affects every endpoint
-            const modelAware = ['bust', 'body', 'body/back', '3dpfp', 'isohead', 'isobust', 'isobody', 'mini', 'drops'].includes(type);
+            const modelAware = ['bust', 'body', '3dpfp', 'isohead', 'isobust', 'isobody', 'mini', 'drops'].includes(type);
             document.getElementById('pg-model').disabled = !modelAware;
             document.getElementById('pg-model').parentElement.style.opacity = modelAware ? '1' : '0.5';
 
@@ -810,6 +809,15 @@ public class HomeController : ControllerBase
                 el.disabled = !enable[k];
                 el.parentElement.style.opacity = enable[k] ? '1' : '0.5';
                 if (enable[k] && el.value !== '') params.set(k, el.value);
+            });
+            // view: body and mini; mirror: body, mini and drops
+            const viewable = type === 'body' || type === 'mini';
+            const mirrorable = viewable || type === 'drops';
+            [['view', viewable], ['mirror', mirrorable]].forEach(([k, on]) => {
+                const el = document.getElementById('pg-' + k);
+                el.disabled = !on;
+                el.parentElement.style.opacity = on ? '1' : '0.5';
+                if (on && el.value) params.set(k, el.value);
             });
             const priority = document.getElementById('pg-priority').value.trim();
             if (priority) params.set('priority', priority);
@@ -867,8 +875,8 @@ public class HomeController : ControllerBase
             var path = uri.AbsolutePath.Trim('/');
             
             // Check all possible API paths and extract username
-            // Order matters - check longer prefixes first (body/back before body)
-            string[] prefixes = ["avatar/", "head/", "skin/", "bust/", "3dpfp/", "pfp/", "isohead/", "isobust/", "isobody/", "mini/", "drops/", "body/back/", "body/", "download/", "3d/"];
+            // Order matters - check longer prefixes first 
+            string[] prefixes = ["avatar/", "head/", "skin/", "bust/", "3dpfp/", "pfp/", "isohead/", "isobust/", "isobody/", "mini/", "drops/", "body/", "download/", "3d/"];
             
             foreach (var prefix in prefixes)
             {
