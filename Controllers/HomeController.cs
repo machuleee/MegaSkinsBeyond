@@ -219,9 +219,18 @@ public class HomeController : ControllerBase
             background: rgba(0,0,0,0.2);
             border-radius: 12px;
             padding: 10px;
-            image-rendering: pixelated;
+            /* Previews are requested at 2x their 160px content box, so they are shrunk by exactly half
+               (or shown 1:1 on high-DPI screens). Smooth scaling keeps that sharp; pixelated would
+               make the smooth 3D renders jagged. Flat pixel art is switched to pixelated by script
+               only when it is enlarged. */
+            image-rendering: auto;
             object-fit: contain;
             border: 1px solid var(--border);
+        }
+        /* The raw skin is a fixed 64px texture: show it at exactly 2x with hard pixel edges. */
+        .preview-image.skin-texture {
+            padding: 26px;
+            image-rendering: pixelated;
         }
 
         /* Playground */
@@ -385,7 +394,7 @@ public class HomeController : ControllerBase
                             <span class=""code-line""><span class=""method"">GET</span><span class=""url"">/{username}/{size}.png</span></span>
                         </div>
                     </div>
-                    <img src=""/avatar/MegalodonUwU?size=180"" alt=""Avatar Preview"" class=""preview-image"">
+                    <img src=""/avatar/MegalodonUwU?size=320"" alt=""Avatar Preview"" class=""preview-image"">
                 </div>
 
                 <hr class=""divider"">
@@ -401,7 +410,7 @@ public class HomeController : ControllerBase
                             <span class=""code-line""><span class=""method"">GET</span><span class=""url"">/bust/{username}/{size}.png</span></span>
                         </div>
                     </div>
-                    <img src=""/bust/MegalodonUwU?size=180"" alt=""Bust Preview"" class=""preview-image"">
+                    <img src=""/bust/MegalodonUwU?size=320"" alt=""Bust Preview"" class=""preview-image"">
                 </div>
 
                 <hr class=""divider"">
@@ -417,7 +426,7 @@ public class HomeController : ControllerBase
                             <span class=""code-line""><span class=""method"">GET</span><span class=""url"">/body/{username}/{size}.png</span></span>
                         </div>
                     </div>
-                    <img src=""/body/MegalodonUwU?size=180"" alt=""Body Preview"" class=""preview-image"">
+                    <img src=""/body/MegalodonUwU?size=320"" alt=""Body Preview"" class=""preview-image"">
                 </div>
 
                 <hr class=""divider"">
@@ -432,7 +441,7 @@ public class HomeController : ControllerBase
                             <span class=""code-line""><span class=""method"">GET</span><span class=""url"">/isohead/{username}/{size}.png</span></span>
                         </div>
                     </div>
-                    <img src=""/isohead/MegalodonUwU?size=180"" alt=""Isometric Head Preview"" class=""preview-image"">
+                    <img src=""/isohead/MegalodonUwU?size=320"" alt=""Isometric Head Preview"" class=""preview-image"">
                 </div>
 
                 <hr class=""divider"">
@@ -446,7 +455,7 @@ public class HomeController : ControllerBase
                             <span class=""code-line""><span class=""method"">GET</span><span class=""url"">/isobust/{username}/{size}.png</span></span>
                         </div>
                     </div>
-                    <img src=""/isobust/MegalodonUwU?size=180"" alt=""Isometric Bust Preview"" class=""preview-image"">
+                    <img src=""/isobust/MegalodonUwU?size=320"" alt=""Isometric Bust Preview"" class=""preview-image"">
                 </div>
 
                 <hr class=""divider"">
@@ -460,7 +469,7 @@ public class HomeController : ControllerBase
                             <span class=""code-line""><span class=""method"">GET</span><span class=""url"">/isobody/{username}/{size}.png</span></span>
                         </div>
                     </div>
-                    <img src=""/isobody/MegalodonUwU?size=180"" alt=""Isometric Body Preview"" class=""preview-image"">
+                    <img src=""/isobody/MegalodonUwU?size=320"" alt=""Isometric Body Preview"" class=""preview-image"">
                 </div>
 
                 <hr class=""divider"">
@@ -474,7 +483,7 @@ public class HomeController : ControllerBase
                             <span class=""code-line""><span class=""method"">GET</span><span class=""url"">/mini/{username}/{size}.png</span></span>
                         </div>
                     </div>
-                    <img src=""/mini/MegalodonUwU?size=180"" alt=""Mini (Chibi) Preview"" class=""preview-image"">
+                    <img src=""/mini/MegalodonUwU?size=320"" alt=""Mini (Chibi) Preview"" class=""preview-image"">
                 </div>
 
                 <hr class=""divider"">
@@ -488,7 +497,7 @@ public class HomeController : ControllerBase
                             <span class=""code-line""><span class=""method"">GET</span><span class=""url"">/drops/{username}/{size}.png</span></span>
                         </div>
                     </div>
-                    <img src=""/drops/MegalodonUwU?size=180"" alt=""Drops Preview"" class=""preview-image"">
+                    <img src=""/drops/MegalodonUwU?size=320"" alt=""Drops Preview"" class=""preview-image"">
                 </div>
 
                 <hr class=""divider"">
@@ -504,7 +513,7 @@ public class HomeController : ControllerBase
                             <span class=""code-line""><span class=""method"">GET</span><span class=""url"">/pfp/{username}/{size}.png</span></span>
                         </div>
                     </div>
-                    <img src=""/pfp/MegalodonUwU?size=180"" alt=""Profile Picture Preview"" class=""preview-image"">
+                    <img src=""/pfp/MegalodonUwU?size=320"" alt=""Profile Picture Preview"" class=""preview-image"">
                 </div>
 
                 <hr class=""divider"">
@@ -520,7 +529,7 @@ public class HomeController : ControllerBase
                             <span class=""code-line""><span class=""method"">GET</span><span class=""url"">/3dpfp/{username}/{size}.png</span></span>
                         </div>
                     </div>
-                    <img src=""/3dpfp/MegalodonUwU?size=180"" alt=""3D Profile Picture Preview"" class=""preview-image"">
+                    <img src=""/3dpfp/MegalodonUwU?size=320"" alt=""3D Profile Picture Preview"" class=""preview-image"">
                 </div>
 
                 <hr class=""divider"">
@@ -551,7 +560,7 @@ public class HomeController : ControllerBase
                             <span class=""code-line""><span class=""method"">GET</span><span class=""url"">/download/{username}</span></span>
                         </div>
                     </div>
-                    <img src=""/skin/MegalodonUwU"" alt=""Raw Skin Preview"" class=""preview-image"">
+                    <img src=""/skin/MegalodonUwU"" alt=""Raw Skin Preview"" class=""preview-image skin-texture"">
                 </div>
             </div>
 
@@ -752,6 +761,9 @@ public class HomeController : ControllerBase
         };
 
         img.onload = function() {
+            // Flat pixel art stays crisp when enlarged; everything else, and any shrinking, uses smooth scaling.
+            const flat = ['avatar', 'bust', 'body', 'pfp', 'mini', 'skin'].includes(document.getElementById('pg-type').value);
+            img.style.imageRendering = flat && img.clientWidth > img.naturalWidth ? 'pixelated' : 'auto';
             img.style.display = 'block';
             errorMsg.style.display = 'none';
         };
