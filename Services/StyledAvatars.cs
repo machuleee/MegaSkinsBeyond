@@ -266,7 +266,8 @@ public static class StyledAvatars
 
         // Scale the grid onto a square canvas, centred, figure height = 88% of the canvas.
         var scale = size * DropsFigure / DropsH;
-        double startX = (size - DropsW * scale) / 2, startY = (size - DropsH * scale) / 2;
+        // Centre on the drawn figure (columns 2..24), not the grid, so a horizontal flip doesn't shift it sideways.
+        double startX = (size - 23 * scale) / 2 - 2 * scale, startY = (size - DropsH * scale) / 2;
         var img = new Image<Rgba32>(size, size);
         for (var y = 0; y < size; y++)
             for (var x = 0; x < size; x++)
